@@ -60,7 +60,7 @@ export class Tutorial {
     if (text && x != null) {
       const v = this.app.view;
       const w = el.offsetWidth || 240, h = el.offsetHeight || 80;
-      const top = v.oy + 6, bottom = v.cssH - 100 - h;
+      const top = v.oy + 6, bottom = v.cssH - 114 - h;
       let ny = y + r + 22;                       // под якорем
       if (ny > bottom) ny = y - r - 22 - h;      // не помещается — над якорем
       ny = Math.max(top, Math.min(bottom, ny));

@@ -31,7 +31,9 @@ async function newPage(browser, viewport, opts = {}) {
 }
 
 const st = (page) => page.evaluate(() => window.__game.state);
-const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name) });
+// снимок после двух полных кадров
+const frames2 = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+const shot = async (page, name) => { await frames2(page); await page.screenshot({ path: path.join(SHOTS, name) }); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function waitGame(page, cond, timeout = 60000, poll = 250) {
   const t0 = Date.now();
@@ -59,7 +61,17 @@ const nearest = (cells, from, pred) => {
 
 // бот (test/bot.cjs) работает в странице только через __game.state / __game.command
 const { petriBot } = require('./bot.cjs');
-const BOT_SRC = `(() => { const petriBot = ${petriBot.toString()}; if (window.__bot) clearInterval(window.__bot); window.__bot = setInterval(() => petriBot(window.__game), 300); })()`;
+// бот ходит каждые 20 шагов симуляции (≈ 3 раза в игровую секунду) — не зависит от FPS headless-браузера
+const BOT_SRC = `(() => {
+  const petriBot = ${petriBot.toString()};
+  const proto = Object.getPrototypeOf(window.__game.app.sim);
+  if (!proto.__botWrapped) {
+    const step = proto.step;
+    proto.step = function () { step.call(this); if (window.__botOn && this === window.__game.app.sim && this.tick % 20 === 0) petriBot(window.__game); };
+    proto.__botWrapped = true;
+  }
+  window.__botOn = true;
+})()`;
 
 (async () => {
   const t0 = Date.now();
@@ -67,6 +79,8 @@ const BOT_SRC = `(() => { const petriBot = ${petriBot.toString()}; if (window.__
   console.log('Петри · smoke-тест\n');
   const { ctx, page, errors, requests } = await newPage(browser, { width: 390, height: 844 });
 
+  // скриншоты — в полном качестве (как на телефоне с GPU); FPS ниже меряется с автоподстройкой
+  await page.evaluate(() => window.__game.setQuality(2, true));
   // ---------- 1. меню ----------
   await sleep(1500);
   let s = await st(page);
@@ -175,8 +189,11 @@ const BOT_SRC = `(() => { const petriBot = ${petriBot.toString()}; if (window.__
   s = await waitGame(page, (x) => x.time >= 9, 30000);
   await shot(page, 'battle-early.png');
   await shot(page, 'gameplay-1.png');
-  // FPS в бою
+  // FPS в бою: включаем автоподстройку качества и даём ей пару секунд
+  await page.evaluate(() => window.__game.setQuality(2, false));
+  await sleep(9000);
   const fps = await page.evaluate(async () => { const t0 = performance.now(); let n = 0; await new Promise((r) => { const f = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(f); else r(); }; requestAnimationFrame(f); }); return n / 3; });
+  await page.evaluate(() => window.__game.setQuality(2, true));
   // момент прокрашивания: ждём свежий захват
   let capShot = false;
   const capStart = Date.now();
@@ -202,7 +219,7 @@ const BOT_SRC = `(() => { const petriBot = ${petriBot.toString()}; if (window.__
   await sleep(1400);
   await shot(page, 'journal.png');
   await shot(page, 'gameover.png');
-  await page.evaluate(() => clearInterval(window.__bot));
+  await page.evaluate(() => { window.__botOn = false; });
   const prog = (await st(page)).progress;
   check('рекорд быстрого боя сохранён', !!prog.bestQuick, `${prog.bestQuick && prog.bestQuick.toFixed(1)} c`);
 
@@ -223,7 +240,7 @@ const BOT_SRC = `(() => { const petriBot = ${petriBot.toString()}; if (window.__
   check('на паузе время стоит', Math.abs(s.time - tPause) < 0.05, `${tPause} → ${s.time}`);
   await shot(page, 'pause.png');
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
-  await page.mouse.click(195, 300);
+  await page.mouse.click(195, 140);
   s = await waitGame(page, (x) => x.screen === 'game', 2000, 100);
   check('тап продолжает игру', !!s);
   await sleep(800);

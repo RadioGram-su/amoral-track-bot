@@ -79,14 +79,15 @@ export function buildDOM(app) {
   </section>
 
   <section class="screen veil" id="pause">
-    <h2>пауза</h2>
-    <div class="col">
+    <div class="card">
+      <div class="caps dim">лампа приглушена</div>
+      <h2>Пауза</h2>
       <button class="btn" id="pResume">продолжить</button>
       <button class="btn" id="pRestart">заново</button>
       <button class="btn" id="pSound">звук</button>
       <button class="btn link" id="pMenu">в меню</button>
+      <div class="resume-hint">или тапни по чашке</div>
     </div>
-    <div class="resume-hint">или тапни по чашке</div>
   </section>
 
   <section class="screen veil" id="journal">
@@ -138,7 +139,7 @@ export function buildDOM(app) {
   });
   $('#qSeed').addEventListener('pointerdown', (e) => e.stopPropagation());
   // пауза: тап по вуали продолжает
-  $('#pause').addEventListener('click', (e) => { if (!e.target.closest('button')) app.resume(); });
+  $('#pause').addEventListener('click', (e) => { if (!e.target.closest('.card')) app.resume(); });
   // меню: тап по свободному месту — продолжить кампанию
   $('#menu').addEventListener('click', (e) => {
     if (e.target.closest('button') || e.target.closest('.label')) return;

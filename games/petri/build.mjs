@@ -58,4 +58,18 @@ ${fontCss}${css}
 `;
 fs.mkdirSync(r('web'), { recursive: true });
 fs.writeFileSync(r('web/index.html'), html);
+
+// Копия для публикации как Artifact: площадка сама оборачивает страницу в <!doctype>/<head>/<body>
+// (charset + viewport с viewport-fit=cover), поэтому здесь только <title>, <style>, разметка и скрипт.
+// Пишем в dist/, а не в web/: всё из web/ попадает в assets APK.
+const artifact = `<title>Петри</title>
+<meta name="theme-color" content="#f1ebe0">
+<style>
+${fontCss}${css}
+</style>
+<div id="app"><canvas id="gl"></canvas><canvas id="ov"></canvas><div id="touch"></div></div>
+<script>${js}</script>
+`;
+fs.mkdirSync(r('dist'), { recursive: true });
+fs.writeFileSync(r('dist/artifact.html'), artifact);
 console.log(`web/index.html: ${(html.length / 1024).toFixed(0)} КБ (js ${(js.length / 1024).toFixed(0)} КБ, шрифты ${(fontCss.length / 1024).toFixed(0)} КБ)`);

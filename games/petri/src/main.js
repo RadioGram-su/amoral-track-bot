@@ -342,7 +342,8 @@ class App {
     if (this.fpsAcc >= 1) {
       this.fps = this.fpsN / this.fpsAcc;
       this.fpsAcc = 0; this.fpsN = 0;
-      if (!document.hidden && this.screen === 'game') {
+      const inGame = !document.hidden && this.screen === 'game' && this.sim && this.sim.time > 2 && !this.qualityLock;
+      if (inGame) {
         if (this.fps < 45) this.lowFrames++; else this.lowFrames = Math.max(0, this.lowFrames - 1);
         if (this.lowFrames >= 3 && this.quality > 0) {
           this.quality--;
@@ -421,6 +422,8 @@ function boot() {
     command(cmd) { return app.command(cmd); },
     setSpeed(k) { app.setSpeed(k); },
     skipTutorial() { if (app.tutorial) app.tutorial.skip(); },
+    // для теста: зафиксировать качество (скриншоты как на телефоне с GPU) или вернуть автоподстройку
+    setQuality(q, lock = true) { app.quality = Math.max(0, Math.min(2, q | 0)); app.qualityLock = lock; app.renderer.setQuality(app.quality); app.scene.setQuality(app.quality); app.onResize(); },
     pause() { app.pause(); },
     resume() { app.resume(); },
     menu() { app.toMenu(); },

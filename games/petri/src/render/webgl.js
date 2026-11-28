@@ -290,12 +290,9 @@ export class WebGLRenderer {
     this.vboSpr = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vboSpr);
     gl.bufferData(gl.ARRAY_BUFFER, this.sbuf.byteLength, gl.DYNAMIC_DRAW);
-    const idx = new Uint16Array(MAXQ * 6 > 65535 ? 0 : MAXQ * 6);
-    // MAXQ*4 вершин > 65535 — индексы делим на куски по 16000 квадов
-    this.chunk = 16000;
-    const ci = new Uint16Array(Math.min(MAXQ, this.chunk) * 6);
+    // MAXQ*4 = 28000 вершин < 65536 — хватает 16-битных индексов
+    const ci = new Uint16Array(MAXQ * 6);
     for (let i = 0, v = 0; i < ci.length; i += 6, v += 4) { ci[i] = v; ci[i + 1] = v + 1; ci[i + 2] = v + 2; ci[i + 3] = v + 2; ci[i + 4] = v + 1; ci[i + 5] = v + 3; }
-    void idx;
     this.iboSpr = gl.createBuffer();
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.iboSpr);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ci, gl.STATIC_DRAW);
@@ -412,9 +409,12 @@ export class WebGLRenderer {
     const cw = view.cssW, ch = view.cssH;
     const dpr = this.canvas.width / cw;
     // мир → clip
-    this.w2c = new Float32Array([(2 * view.scale) / cw, (2 * view.ox) / cw - 1, (-2 * view.scale) / ch, 1 - (2 * view.oy) / ch]);
-    this.trem = new Float32Array([(2 * scene.tremble.x) / cw, (-2 * scene.tremble.y) / ch]);
-    const s2w = new Float32Array([cw / view.scale, -view.ox / view.scale, -ch / view.scale, (ch - view.oy) / view.scale]);
+    const w2c = this.w2c || (this.w2c = new Float32Array(4));
+    w2c[0] = (2 * view.scale) / cw; w2c[1] = (2 * view.ox) / cw - 1; w2c[2] = (-2 * view.scale) / ch; w2c[3] = 1 - (2 * view.oy) / ch;
+    const trem = this.trem || (this.trem = new Float32Array(2));
+    trem[0] = (2 * scene.tremble.x) / cw; trem[1] = (-2 * scene.tremble.y) / ch;
+    const s2w = this.s2w || (this.s2w = new Float32Array(4));
+    s2w[0] = cw / view.scale; s2w[1] = -view.ox / view.scale; s2w[2] = -ch / view.scale; s2w[3] = (ch - view.oy) / view.scale;
     const pxU = view.scale * dpr;
     // текстуры поля колоний и тумана
     const col = scene.colony;
@@ -461,7 +461,9 @@ export class WebGLRenderer {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     // ---- сцена ----
-    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fb);
+    // низкое качество без тумана и оптических эффектов: рисуем сразу на экран, без пост-прохода
+    const direct = this.level === 0 && !scene.fogOn && scene.visc < 0.01 && !scene.drops.length && !scene.waves.length;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, direct ? null : rt.fb);
     gl.viewport(0, 0, rt.w, rt.h);
     gl.disable(gl.BLEND);
     let P = this.progCopy;
@@ -480,6 +482,7 @@ export class WebGLRenderer {
     this.flushSprites(); }
     gl.disable(gl.BLEND);
 
+    if (direct) return;
     // ---- размытие (для расфокуса и «дыхания» фокуса) ----
     const breath = scene.reduced || this.level === 0 ? 0 : 0.035 + 0.035 * Math.sin(scene.time * 0.42);
     const needBlur = scene.fogOn || breath > 0 || scene.visc > 0.01;

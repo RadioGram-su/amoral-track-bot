@@ -1,9 +1,21 @@
 // Раскладка экрана: где чашка (мир 1000×H) на экране, и пересчёт координат.
 export const HUD_TOP = 54;
-export const HUD_BOTTOM = 92;
+export const HUD_BOTTOM = 106;
+
+export const SIDE_HUD = 214;
+// низкий ландшафт: нижняя панель HUD уезжает в правую колонку (см. style.css, тот же медиа-запрос)
+export const LANDSCAPE_MQ = '(orientation: landscape) and (max-height: 600px)';
+export function isSideLayout() {
+  try { return typeof window !== 'undefined' && window.matchMedia && window.matchMedia(LANDSCAPE_MQ).matches; } catch (e) { return false; }
+}
+function field(cssW, cssH, safeTop = 0, safeBottom = 0) {
+  const side = isSideLayout();
+  const top = HUD_TOP + safeTop, bottom = (side ? 8 : HUD_BOTTOM) + safeBottom;
+  return { top, bottom, left: 8, fw: cssW - 16 - (side ? SIDE_HUD : 0), fh: cssH - top - bottom };
+}
 
 export function worldHeightFor(cssW, cssH) {
-  const fw = cssW - 16, fh = cssH - HUD_TOP - HUD_BOTTOM;
+  const { fw, fh } = field(cssW, cssH);
   const h = Math.round((1000 * fh) / Math.max(1, fw) / 50) * 50;
   return Math.max(1300, Math.min(2000, h));
 }
@@ -19,10 +31,9 @@ export class View {
     this.cssW = cssW; this.cssH = cssH; this.dpr = dpr;
     if (worldH) this.worldH = worldH;
     this.safeTop = insets.top || 0; this.safeBottom = insets.bottom || 0;
-    const top = HUD_TOP + this.safeTop, bottom = HUD_BOTTOM + this.safeBottom;
-    const fw = cssW - 16, fh = cssH - top - bottom;
+    const { top, fw, fh, left } = field(cssW, cssH, this.safeTop, this.safeBottom);
     this.scale = Math.min(fw / 1000, fh / this.worldH);
-    this.ox = (cssW - 1000 * this.scale) / 2;
+    this.ox = left + (fw - 1000 * this.scale) / 2;
     this.oy = top + (fh - this.worldH * this.scale) / 2;
   }
   // мир → css px

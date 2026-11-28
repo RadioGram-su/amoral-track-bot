@@ -45,12 +45,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .icon.txt { font-family: var(--mono); font-size: 15px; width: 48px; }
 #popbar { position: absolute; left: 12px; right: 12px; top: calc(var(--st) + 52px); height: 2px; display: flex; gap: 1px; opacity: 0.85; }
 #popbar i { display: block; height: 100%; transition: flex-grow 0.8s var(--ease); }
-#hud .bottom { position: absolute; left: 0; right: 0; bottom: var(--sb); height: 92px; padding: 0 10px 8px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
-#hud .row1 { display: flex; align-items: center; justify-content: space-between; height: 30px; }
+#hud .bottom { position: absolute; left: 0; right: 0; bottom: var(--sb); height: 106px; padding: 0 10px 8px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+#hud .row1 { display: flex; align-items: center; justify-content: space-between; height: 44px; }
 #fraction { pointer-events: auto; display: flex; align-items: center; font-family: var(--mono); font-size: 14px; }
 #fraction .lbl { color: var(--ink2); margin-right: 4px; font-family: var(--sans); }
-#fraction button { min-width: 44px; height: 32px; color: var(--ink2); position: relative; transition: color 0.25s var(--ease); }
-#fraction button::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 4px; height: 1px; background: var(--ink); transform: scaleX(0); transition: transform 0.35s var(--ease); }
+#fraction button { min-width: 44px; height: 44px; color: var(--ink2); position: relative; transition: color 0.25s var(--ease); }
+#fraction button::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 9px; height: 1px; background: var(--ink); transform: scaleX(0); transition: transform 0.35s var(--ease); }
 #fraction button.on { color: var(--ink); }
 #fraction button.on::after { transform: scaleX(1); }
 #nutr { font-size: 14px; display: flex; align-items: center; gap: 8px; color: var(--ink2); }
@@ -127,18 +127,19 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .field { display: flex; align-items: center; justify-content: space-between; min-height: 56px; border-bottom: 1px solid var(--faint); gap: 10px; }
 .field > span { color: var(--ink2); font-size: 15px; }
 .seg { display: flex; }
-.seg button { min-width: 48px; height: 40px; padding: 0 8px; font-size: 15px; color: var(--ink2); position: relative; transition: color 0.25s var(--ease); }
-.seg button::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 6px; height: 1px; background: var(--ink); transform: scaleX(0); transition: transform 0.35s var(--ease); }
+.seg button { min-width: 48px; height: 44px; padding: 0 8px; font-size: 15px; color: var(--ink2); position: relative; transition: color 0.25s var(--ease); }
+.seg button::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 8px; height: 1px; background: var(--ink); transform: scaleX(0); transition: transform 0.35s var(--ease); }
 .seg button.on { color: var(--ink); }
 .seg button.on::after { transform: scaleX(1); }
 .seed { display: flex; align-items: center; gap: 4px; }
-.seed input { font-family: var(--mono); font-size: 16px; width: 112px; height: 40px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); text-align: right; outline: none; -webkit-user-select: text; user-select: text; touch-action: manipulation; border-radius: 0; }
+.seed input { font-family: var(--mono); font-size: 16px; width: 112px; height: 44px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); text-align: right; outline: none; -webkit-user-select: text; user-select: text; touch-action: manipulation; border-radius: 0; }
 
 /* пауза */
-#pause { align-items: center; justify-content: center; gap: 12px; }
-#pause .col { display: flex; flex-direction: column; gap: 10px; width: 240px; }
-#pause h2 { font-weight: 300; font-size: 34px; margin: 0 0 12px; text-align: center; letter-spacing: 0.04em; }
-#pause .resume-hint { margin-top: 10px; color: var(--ink2); font-size: 14px; text-align: center; }
+/* пауза: лампа микроскопа приглушена — чашка темнеет, поверх лежит бумажная карточка */
+#pause.veil { background: rgba(38, 33, 26, 0.34); align-items: center; justify-content: center; }
+#pause .card { background: var(--paper); border: 1px solid var(--line); padding: 18px 20px 14px; width: 272px; display: flex; flex-direction: column; gap: 10px; }
+#pause h2 { font-weight: 300; font-size: 32px; margin: 0 0 6px; letter-spacing: 0.04em; }
+#pause .resume-hint { margin-top: 2px; color: var(--ink2); font-size: 14px; }
 
 /* журнал */
 #journal .sheet { background: var(--paper); }
@@ -164,6 +165,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #toast { position: absolute; left: 50%; top: calc(var(--st) + 66px); z-index: 4; transform: translate(-50%, -6px); font-size: 14px; color: var(--ink2); opacity: 0; transition: opacity 0.5s var(--ease), transform 0.6s var(--ease); pointer-events: none; white-space: nowrap; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 
+@media (orientation: landscape) and (max-height: 600px) {
+  #hud .bottom { left: auto; right: max(0px, env(safe-area-inset-right, 0px)); top: calc(var(--st) + 60px); height: auto; width: 214px; justify-content: flex-start; gap: 8px; padding: 0 10px 10px 4px; }
+  #hud .row1 { flex-direction: column; align-items: flex-start; height: auto; gap: 2px; }
+  #abilities { flex-direction: column; height: auto; gap: 6px; }
+  #abilities button { flex: none; height: 44px; flex-direction: row; justify-content: space-between; padding: 0 12px; }
+}
 @media (orientation: landscape) and (max-height: 520px) {
   #menu { flex-direction: row; align-items: flex-end; }
   .label h1 { font-size: 44px; }

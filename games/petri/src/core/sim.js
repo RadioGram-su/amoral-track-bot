@@ -383,8 +383,9 @@ export class Sim {
     const boidR2 = B.boidR * B.boidR, sepR2 = B.sepR * B.sepR;
     const pad = B.avoidPad;
     const rng = this.rng;
-    const visc = this.strains.map((s) => s.viscT > 0);
-    const anyVisc = visc.some((v) => v);
+    // вязкость: замедляет всех, кроме штамма, который её применил
+    let anyVisc = false;
+    for (const st of this.strains) if (st.viscT > 0) anyVisc = true;
     const steerK = Math.min(1, 3.2 * DT);
 
     for (let i = 0; i < hi; i++) {
@@ -451,7 +452,8 @@ export class Sim {
       const fl = Math.sqrt(fx * fx + fy * fy) || 1;
       let sp = B.speed * this.mspd[i];
       if (anyVisc) {
-        for (let q = 0; q < visc.length; q++) if (visc[q] && q !== s) { sp /= B.abilities.viscosity.slow; break; }
+        const strains = this.strains;
+        for (let q = 0; q < strains.length; q++) if (strains[q].viscT > 0 && q !== s) { sp /= B.abilities.viscosity.slow; break; }
       }
       if (this.mdie[i] > 0) sp *= 0.5;
       const tvx = (fx / fl) * sp, tvy = (fy / fl) * sp;
@@ -614,7 +616,8 @@ export class Sim {
 
   // ---------- исходы ----------
   checkElimination() {
-    const alive = new Array(this.strains.length).fill(0);
+    const alive = this._alive || (this._alive = new Int32Array(this.strains.length));
+    alive.fill(0);
     for (const c of this.cells) if (c.owner >= 0) alive[c.owner]++;
     for (const s of this.strains) {
       if (s.alive && alive[s.id] === 0) {

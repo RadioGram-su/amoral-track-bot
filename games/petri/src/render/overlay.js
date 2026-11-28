@@ -195,8 +195,8 @@ export class Overlay {
     for (let i = 0; i < n; i++) {
       const a = base + (n === 1 ? 0 : (i / (n - 1) - 0.5) * 2 * spread);
       let x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R;
-      x = Math.max(52, Math.min(v.cssW - 52, x));
-      out.push({ x, y, w: 92, h: 50, item: r.items[i], a });
+      x = Math.max(56, Math.min(v.cssW - 56, x));
+      out.push({ x, y, w: 104, h: 54, item: r.items[i], a });
     }
     return out;
   }
@@ -238,12 +238,12 @@ export class Overlay {
       ctx.textBaseline = 'middle';
       ctx.fillStyle = ok ? CSS.ink : CSS.ink2;
       ctx.font = `500 14px ${SANS}`;
-      ctx.fillText(it.label, x, y - 8);
-      ctx.font = `400 12px ${MONO}`;
+      ctx.fillText(it.label, x, y - 9);
+      ctx.font = `400 14px ${MONO}`;
       if (it.kind) {
         const miss = it.cost - have;
-        ctx.fillText(c.upgrading ? 'идёт…' : miss > 0 ? `не хватает ${miss}` : `${it.cost} мкр`, x, y + 11);
-      } else ctx.fillText(it.sub, x, y + 11);
+        ctx.fillText(c.upgrading ? 'идёт…' : miss > 0 ? `ещё ${miss}` : `${it.cost} мкр`, x, y + 12);
+      } else ctx.fillText(it.sub, x, y + 12);
     }
     ctx.restore();
   }
@@ -260,7 +260,7 @@ export class Overlay {
     const ctx = this.ctx;
     const v = app.view;
     const len = 50 * v.scale; // 10 мкм = 50 мировых единиц
-    const x = 14, y = v.oy + v.worldH * v.scale - 10;
+    const x = Math.max(14, v.ox + 6), y = v.oy + v.worldH * v.scale - 10;
     ctx.globalAlpha = 0.75;
     ctx.strokeStyle = CSS.ink; ctx.lineWidth = 1;
     ctx.beginPath();
@@ -273,7 +273,7 @@ export class Overlay {
     ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
     ctx.fillText('10 мкм', x + len + 6, y + 5);
     ctx.textAlign = 'right';
-    ctx.fillText('об. 40×/0,65', v.cssW - 14, y + 5);
+    ctx.fillText('об. 40×/0,65', Math.min(v.cssW - 14, v.ox + 1000 * v.scale - 6), y + 5);
     ctx.globalAlpha = 1;
   }
 

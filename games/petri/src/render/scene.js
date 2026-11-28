@@ -19,6 +19,15 @@ function srand(seed) {
   };
 }
 
+// старение эффектов: удаление перестановкой с концом (без splice), мёртвые — обратно в пул
+function ageArr(arr, life, dt, pool) {
+  for (let i = arr.length - 1; i >= 0; i--) {
+    const e = arr[i];
+    e.t += dt;
+    if (e.t > life) { arr[i] = arr[arr.length - 1]; arr.pop(); if (pool) pool.push(e); }
+  }
+}
+
 function angDiff(a, b) { let d = a - b; d -= Math.round(d / TAU) * TAU; return d; }
 
 export class Scene {
@@ -90,8 +99,8 @@ export class Scene {
     const s = this.sim;
     if (!s) return;
     const n = s.mhi;
-    this.px.set(s.mx.subarray(0, n));
-    this.py.set(s.my.subarray(0, n));
+    const px = this.px, py = this.py, mx = s.mx, my = s.my;
+    for (let i = 0; i < n; i++) { px[i] = mx[i]; py[i] = my[i]; }
     this.prevHi = n;
   }
 
@@ -187,13 +196,18 @@ export class Scene {
     }
   }
 
+  // пулы: без аллокаций в бою
   puff(x, y, strain, k) {
-    if (this.puffs.length > 420) this.puffs.shift();
-    this.puffs.push({ x: x + (Math.random() - 0.5) * 3, y: y + (Math.random() - 0.5) * 3, t: 0, s: strain, k });
+    if (this.puffs.length > 420) return;
+    const p = (this.puffPool || (this.puffPool = [])).pop() || {};
+    p.x = x + (Math.random() - 0.5) * 3; p.y = y + (Math.random() - 0.5) * 3; p.t = 0; p.s = strain; p.k = k;
+    this.puffs.push(p);
   }
   pop(x, y) {
-    if (this.pops.length > 120) this.pops.shift();
-    this.pops.push({ x, y, t: 0 });
+    if (this.pops.length > 120) return;
+    const p = (this.popPool || (this.popPool = [])).pop() || {};
+    p.x = x; p.y = y; p.t = 0;
+    this.pops.push(p);
   }
 
   // реальное время кадра (не зависит от ×2)
@@ -253,8 +267,9 @@ export class Scene {
       if (this.pale[i] > 0) this.pale[i] = Math.max(0, this.pale[i] - dt * 0.8);
     }
     // эффекты
-    const age = (arr, life) => { for (let i = arr.length - 1; i >= 0; i--) { arr[i].t += dt; if (arr[i].t > life) arr.splice(i, 1); } };
-    age(this.puffs, 3.2); age(this.pops, 0.25); age(this.rings, 2.6); age(this.waves, 1.4);
+    ageArr(this.puffs, 3.2, dt, this.puffPool || (this.puffPool = []));
+    ageArr(this.pops, 0.25, dt, this.popPool || (this.popPool = []));
+    ageArr(this.rings, 2.6, dt, null); ageArr(this.waves, 1.4, dt, null);
     for (let i = this.drops.length - 1; i >= 0; i--) { const d = this.drops[i]; d.t += dt; if (d.t > d.fall + 0.05) this.drops.splice(i, 1); }
     for (let i = this.nutr.length - 1; i >= 0; i--) {
       const d = this.nutr[i]; const prev = d.t; d.t += dt;

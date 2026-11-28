@@ -17,17 +17,18 @@ function petriBot(g) {
     // резерв против соседних вражеских клеток
     let threat = 0;
     for (const o of s.cells) if (o.owner > 0) { const d = dist(o, c); if (d < 520) threat += o.garrison * (1 - d / 520); }
-    avail[c.id] = Math.floor(c.garrison - c.out - Math.max(2, (inc[c.id] || 0) / def(c) * 1.1, threat * 0.45 / def(c)));
+    avail[c.id] = Math.floor(c.garrison - c.out - Math.max(2, (inc[c.id] || 0) / def(c) * 1.1, threat * 1.2 / def(c)));
   }
   // оборона: подкрепления к клетке под угрозой
   for (const c of mine) {
     const need = (inc[c.id] || 0) / def(c) - c.garrison - (own[c.id] || 0) + 3;
     if (need <= 0) continue;
-    for (const h of mine.filter((o) => o !== c && avail[o.id] > 3).sort((a, b) => dist(a, c) - dist(b, c))) {
-      const k = Math.min(avail[h.id], Math.ceil(need));
+    let left = need;
+    for (const h of mine.filter((o) => o !== c && avail[o.id] > 3 && dist(o, c) < 650).sort((a, b) => dist(a, c) - dist(b, c))) {
+      const k = Math.min(avail[h.id], Math.ceil(left));
       g.command({ type: 'send', from: [h.id], to: c.id, count: k });
-      avail[h.id] -= k;
-      break;
+      avail[h.id] -= k; left -= k;
+      if (left <= 0) break;
     }
   }
   // рост, когда клетка полна и в безопасности

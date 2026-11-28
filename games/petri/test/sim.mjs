@@ -9,6 +9,7 @@ import { Sim } from '../src/core/sim.js';
 import { B, DT } from '../src/core/balance.js';
 import { CAMPAIGN, levelConfig } from '../src/core/campaign.js';
 import { hashSeed, makeRng } from '../src/core/rng.js';
+import { generateMap } from '../src/core/map.js';
 
 const LIMIT = 20 * 60; // 20 минут игрового времени
 
@@ -27,7 +28,8 @@ function runMatch(job) {
   let cfg;
   if (job.campaign) {
     cfg = levelConfig(CAMPAIGN[job.campaign - 1], { H: 1800, seedSalt: job.run });
-    cfg.strains[0] = { kind: 'ai', personality: 'balanced', difficulty: 'medium' };
+    // ИИ-игрок занимает место человека, но с его стартовым гарнизоном (раньше гарнизон препарата терялся)
+    cfg.strains[0] = { ...cfg.strains[0], kind: 'ai', personality: 'balanced', difficulty: 'medium' };
   } else {
     cfg = { seed: job.seed, H: job.H || 1800, cells: job.cells, fog: !!job.fog, strains: job.strains, types: job.types || ['normal', 'cyst', 'divider', 'flagellar', 'chemo'] };
   }
@@ -143,6 +145,15 @@ async function main() {
       const strains = [];
       for (let k = 0; k < K; k++) strains.push({ personality: p, difficulty: d });
       C.push(add({ kind: 'M', seed: 15000 + i * 17, cells: Math.max(K * 4, sizes[i % 4]), fog: i % 5 === 0, strains }));
+    }
+    // дополнительные зеркальные матчи на 3–4 штамма: слоты 2 и 3 встречаются только в них, без этого
+    // разброс по слотам меряется с шумом ±5–6 п.п. на слот
+    for (let i = 0; i < Math.round(120 * S); i++) {
+      const K = 3 + (i % 2);
+      const p = PERS[i % 3], d = ['easy', 'medium', 'hard'][(i >> 1) % 3];
+      const strains = [];
+      for (let k = 0; k < K; k++) strains.push({ personality: p, difficulty: d });
+      C.push(add({ kind: 'M', seed: 25000 + i * 23, cells: Math.max(K * 4, sizes[(i >> 1) % 4]), fog: i % 5 === 0, strains }));
     }
   }
   // D. Детерминизм: те же сиды дважды
@@ -267,6 +278,31 @@ async function main() {
     console.log(`  оценка для телефона (×4): ${phone.toFixed(2)} мс из 16.7 мс кадра`);
     report.perf = { stepMs: per, microbes: Math.round(micro / steps), stepWithAI: perAI };
     check('шаг при 24 клетках и 600 микробах позволяет 60 fps', phone < 6, `${per.toFixed(3)} мс (×4 = ${phone.toFixed(2)} мс)`);
+  }
+
+  // генерация чашек (информация, не проверка): время и доля карт с перекосом стартов > 10%
+  {
+    const opts = [];
+    for (const j of jobs) {
+      if (j.kind === 'D') continue;
+      if (j.campaign) {
+        const c = levelConfig(CAMPAIGN[j.campaign - 1], { H: 1800, seedSalt: j.run });
+        if (j.run === 0) opts.push({ seed: c.mapSeed, H: c.H, cells: c.cells, strains: c.strains.length, types: c.types });
+      } else opts.push({ seed: j.seed, H: j.H || 1800, cells: j.cells, strains: j.strains.length, types: j.types || ['normal', 'cyst', 'divider', 'flagellar', 'chemo'] });
+    }
+    for (let i = 0; i < 20; i++) generateMap(opts[i % opts.length]); // прогрев JIT
+    let maxMs = 0, sumMs = 0, skewed = 0, maxSkew = 0, attempts = 0;
+    for (const o of opts) {
+      const t = performance.now();
+      const m = generateMap(o);
+      const dt = performance.now() - t;
+      maxMs = Math.max(maxMs, dt); sumMs += dt; attempts += m.attempt + 1;
+      const sk = Math.max(m.fairness.econSkew, m.fairness.distSkew);
+      maxSkew = Math.max(maxSkew, sk);
+      if (sk > 0.10) skewed++;
+    }
+    console.log(`\nГенерация чашек: ${opts.length} карт, среднее ${(sumMs / opts.length).toFixed(1)} мс, макс ${maxMs.toFixed(1)} мс, попыток в среднем ${(attempts / opts.length).toFixed(1)}; перекос стартов > 10%: ${skewed} (макс ${(100 * maxSkew).toFixed(1)}%)`);
+    report.mapgen = { maps: opts.length, avgMs: sumMs / opts.length, maxMs, skewed, maxSkew };
   }
 
   if (E.length) {

@@ -1,6 +1,6 @@
 // Матч: состояние, шаг симуляции (фиксированный DT), команды, туман, условия конца.
 // Без DOM, без Math.random, без времени браузера: один сид → один результат.
-import { DT, CELL, MICROBE, NUTRITION, STALL_SEC, GW, GH, DIFFICULTY } from './balance.js';
+import { DT, CELL, MICROBE, NUTRITION, TIME_LIMIT_SEC, GW, GH, DIFFICULTY } from './balance.js';
 import { makeRng, hashSeed } from './rng.js';
 import { buildLayout } from './map.js';
 import { makeCell, growthRate, isToxic, stepEmission, canUpgrade, doUpgrade, canSpecialize, doSpecialize } from './cells.js';
@@ -223,8 +223,23 @@ function checkEnd(st) {
   const alive = [];
   for (let s = 0; s < st.strains.length; s++) if (st.cellCount[s] > 0) alive.push(s);
   const humans = st.strains.filter((x) => x.human);
-  if (st.t >= STALL_SEC) {
-    st.result = { winner: null, win: false, reason: 'stall', t: st.t };
+  if (st.t >= TIME_LIMIT_SEC) {
+    // Затяжной бой: побеждает штамм с наибольшей площадью колоний (ничья при равенстве).
+    const area = st.colony.counts;
+    let best = -1;
+    let bestN = -1;
+    let tie = false;
+    for (let s = 0; s < st.strains.length; s++) {
+      const n = area[s] || 0;
+      if (st.cellCount[s] === 0) continue;
+      if (n > bestN) {
+        bestN = n;
+        best = s;
+        tie = false;
+      } else if (n === bestN) tie = true;
+    }
+    const winner = tie || best < 0 ? null : best;
+    st.result = { winner, win: humans.length > 0 && winner === humans[0].id, reason: 'time', t: st.t };
   } else if (humans.length) {
     const h = humans[0].id;
     if (!alive.includes(h)) st.result = { winner: alive[0] ?? null, win: false, reason: 'lose', t: st.t };

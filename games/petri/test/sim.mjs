@@ -229,7 +229,8 @@ async function main() {
   const durations = pool.filter((m) => m.reason !== 'unfinished').map((m) => m.t / 60).sort((a, b) => a - b);
   const median = durations[Math.floor(durations.length / 2)] || 0;
   const maxAll = Math.max(...pool.map((m) => m.t / 60));
-  log(`   медиана длительности: ${median.toFixed(2)} мин; макс.: ${maxAll.toFixed(1)} мин; без исхода: ${unfinished}`);
+  const byTime = pool.filter((m) => m.reason === 'time').length;
+  log(`   медиана длительности: ${median.toFixed(2)} мин; макс.: ${maxAll.toFixed(1)} мин; без исхода: ${unfinished}; решено по площади (15 мин): ${byTime} из ${pool.length}`);
   check(median >= 3 && median <= 8, 'медианная длительность 3–8 мин', median.toFixed(2) + ' мин');
   check(unfinished === 0, 'ни одного матча без исхода за 20 минут', `без исхода: ${unfinished}`);
 

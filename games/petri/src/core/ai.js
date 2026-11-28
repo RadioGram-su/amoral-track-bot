@@ -16,6 +16,7 @@ export function makeAI(id, character, diff, rng) {
     rng,
     next: rng.range(df.period[0], df.period[1]) * 0.5,
     mem: [],
+    hits: {},   // цель → {t, n}: когда и сколько отправили на невидимую клетку
   };
 }
 
@@ -29,7 +30,13 @@ function updateKnowledge(st, s, ai) {
   }
   for (const c of st.cells) {
     const visible = c.owner === s || inFocus(st, s, c.x, c.y);
-    if (visible) ai.mem[c.id] = { owner: c.owner, garrison: c.garrison, seen: st.t };
+    if (visible) {
+      ai.mem[c.id] = { owner: c.owner, garrison: c.garrison, seen: st.t };
+    } else if (ai.hits[c.id] && st.t - ai.hits[c.id].t > 10) {
+      // Невидимая клетка и наш удар не взял её: гарнизон не меньше отправленного объёма.
+      const m = ai.mem[c.id];
+      m.garrison = Math.min(CELL.cap[c.level], Math.max(m.garrison, Math.round(ai.hits[c.id].n * 1.1)));
+    }
   }
 }
 
@@ -171,9 +178,36 @@ export function aiDecide(st, s) {
       if (already < best.need * 0.8) {
         // Удар массой: источники отдают долю характера, а не ровно требуемое. Минимальный удар
         // даёт тонкий излишек после захвата — его тут же отбивают, и бой превращается в блуждание.
+        let n = 0;
         for (const e of best.group) {
+          if (st.check({ type: 'send', s, from: [e.c.id], to: best.t.id, share: ch.attackShare }).ok) n += Math.floor(e.c.garrison * ch.attackShare);
           issue({ type: 'send', s, from: [e.c.id], to: best.t.id, share: ch.attackShare });
         }
+        if (n > 0) ai.hits[best.t.id] = { t: st.t, n: Math.max(n, ai.hits[best.t.id]?.n ?? 0) };
+        ai.lastAttack = st.t;
+      }
+    }
+  }
+
+  // 5. Натиск: затянувшийся бой в тумане — ИИ давно не атаковал, бьёт сильнейшим источником по
+  // ближайшей чужой клетке (даже невидимой). Иначе стороны стоят друг против друга вечно.
+  if (st.t > 240 && st.t - (ai.lastAttack ?? -100) > 30) {
+    const src = own.filter((c) => c.garrison >= 20 && !isToxic(st, c)).sort((a, b) => b.garrison - a.garrison)[0];
+    if (src) {
+      let tgt = null;
+      let td = Infinity;
+      for (const t of st.cells) {
+        if (t.owner === s) continue;
+        const d = dist(src.x, src.y, t.x, t.y);
+        if (d < td) {
+          td = d;
+          tgt = t;
+        }
+      }
+      if (tgt) {
+        issue({ type: 'send', s, from: [src.id], to: tgt.id, share: 1 });
+        ai.hits[tgt.id] = { t: st.t, n: Math.floor(src.garrison) };
+        ai.lastAttack = st.t;
       }
     }
   }

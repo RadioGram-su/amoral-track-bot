@@ -57,7 +57,7 @@ export function renderJournal(root, st, meta, actionsHtml) {
   const win = !!(st.result && st.result.win);
   const { stars, record } = recordResult(st, meta);
   const title = meta.kind === 'campaign' ? `Препарат ${meta.level} · ${esc(LEVELS[meta.level - 1].title)}` : `Быстрый бой · ${esc(DIFFICULTY[meta.difficulty].name)}`;
-  const outcome = win ? 'Победа' : st.result && st.result.reason === 'stall' ? 'Ничья' : 'Поражение';
+  const outcome = win ? 'Победа' : st.result && st.result.winner === null ? 'Ничья' : 'Поражение';
   const rows = st.strains.map((s, i) => {
     const sent = st.stats.sent[i] || 0;
     const caps = st.stats.captures.filter((c) => c.s === i).length;

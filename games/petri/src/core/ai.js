@@ -126,19 +126,22 @@ export function aiDecide(st, s) {
   }
 
   // 3. Атака.
-  if (!ch.passive) {
+  // Фаза роста: до openAt характер не атакует (кроме ответа на угрозу выше).
+  if (!ch.passive && st.t >= ch.openAt) {
     let best = null;
     const typeBonus = (t) => (t === 'dividing' ? 6 : t === 'chemo' ? 3 : t === 'flagellate' ? 2 : t === 'cyst' ? 1 : 0);
     for (const t of st.cells) {
       if (t.owner === s || !ai.mem[t.id]) continue;
       const known = ai.mem[t.id];
       // Атакуем только из клеток, набравших долю вместимости (или насыщенных): ИИ растит клетки.
-      const srcs = sortedOwn(st, s, t.x, t.y).filter((e) => e.d < 900 && (e.c.garrison >= ch.minSource * e.c.cap || e.c.garrison >= e.c.cap * 0.9));
+      // Эскалация: затянувшийся бой (>5 мин) — ИИ торопится, порог источника и запас вдвое ниже.
+      const esc = st.t > 300 ? 0.5 : 1;
+      const srcs = sortedOwn(st, s, t.x, t.y).filter((e) => e.d < 900 && (e.c.garrison >= ch.minSource * esc * e.c.cap || e.c.garrison >= e.c.cap * 0.9));
       if (srcs.length === 0) continue;
       const dAvg = srcs[0].d;
       const eta = dAvg / (MICROBE.speed * 0.9) + srcs[0].c.queue.reduce((a, q) => a + q.n, 0) / 10;
       const g = predict(st, ai, t, eta);
-      const need = g * defenseOf(t) * (1 + ch.attackMargin + df.extraMargin) + 1;
+      const need = g * defenseOf(t) * (1 + ch.attackMargin * esc + df.extraMargin) + 1;
       // Группа источников: ближайшие, суммарно достаточные для удара.
       let group = [];
       let avail = 0;

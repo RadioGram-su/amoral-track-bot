@@ -25,6 +25,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const G = (fn, arg) => page.evaluate(fn, arg);
   const state = () => G(() => window.__game.state);
   const adv = (sec) => G((s) => window.__game.fastForward(s), sec);
+  // ждём по анимационному времени рендера (не зависит от FPS программного GL)
+  const animWait = async (sec) => {
+    const t0 = await G(() => window.__game.renderer().t);
+    await page.waitForFunction((t) => window.__game.renderer().t > t, t0 + sec, { timeout: 90000 });
+  };
 
   console.log('1. Загрузка и меню');
   await page.goto(URL);
@@ -108,8 +113,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(500);
   st = await state();
   ok(st.cells.find((c) => c.id === grow.id).up, 'выбор «Рост» запустил митоз клетки');
-  await sleep(1200);
+  await animWait(1.5);
   await shot('mitosis.png');
+  await animWait(1.8);
   await adv(3.5);
   st = await state();
   ok(st.cells.find((c) => c.id === grow.id).level === 2, 'после митоза уровень клетки 2');
@@ -250,7 +256,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let captured = false;
   for (let i = 0; i < 40 && !captured; i++) { await G(() => window.__game.fastForward(0.5)); captured = (await state()).cells.find((c) => c.id === victim.id).owner === 0; }
   ok(captured, 'клетка захвачена, краситель растекается');
-  await sleep(1100);
+  await animWait(0.9);
   await shot('capture.png');
 
   console.log('10. Способность «Антибиотик» (кадр)');
@@ -258,7 +264,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const en = (await state()).cells.find((c) => c.owner > 0);
   if (en) {
     await G((e) => window.__game.command({ type: 'ability', ability: 'antibiotic', x: e.x, y: e.y }), en);
-    await sleep(1500);
+    await animWait(2.0);
     await shot('ability-antibiotic.png');
   }
 

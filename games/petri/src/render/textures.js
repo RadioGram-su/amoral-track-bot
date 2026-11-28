@@ -5,7 +5,7 @@ export const PAL = {
   bg0: '#f3eee5', bg1: '#e2dacb',
   ink: '#23201c', ink2: '#6f6a60',
   // красители: метиленовый синий, эозин, сафранин, малахитовый зелёный
-  strain: ['#2d5f9e', '#d4557f', '#bd5a1f', '#24805a'],
+  strain: ['#2d5f9e', '#dc6a93', '#b4521a', '#2a8a60'],
   neutral: '#7d8577',
 };
 export const FONT_SANS = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';

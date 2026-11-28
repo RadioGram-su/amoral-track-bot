@@ -138,7 +138,15 @@ class Game {
     this.info = { mode: 'campaign', level: n, title: `Препарат ${n} · ${L.name}`, short: `Препарат ${n}`, hasNext: n < 15 };
     this._begin(cfg);
     this.tut = n <= 3 ? new Tutorial(n) : null;
-    this.ui.toast(L.name);
+    const prev = n > 1 ? LEVELS[n - 2] : null;
+    const nw = [];
+    if (prev) {
+      for (const t of L.types) if (!prev.types.includes(t)) nw.push(TYPES[t].name);
+      for (const a of L.ab) if (!prev.ab.includes(a)) nw.push(ABILITIES[a].name);
+      if (L.fog && !prev.fog) nw.push('туман');
+    }
+    const parTxt = `${Math.floor(L.par / 60)}:${String(L.par % 60).padStart(2, '0')}`;
+    this.ui.toast(`${L.name}${nw.length ? '\nНовое: ' + nw.join(', ') : ''}\nОтметки: быстрее ${parTxt} · без потери стартовых`, 4600);
   }
 
   startQuick(o = {}) {
@@ -187,7 +195,7 @@ class Game {
   showCampaign() { this.screen = 'campaign'; this.ui.show('campaign'); }
   showQuick() { this.screen = 'quick'; this.ui.show('quick'); }
 
-  _clearGesture() { this.gesture = null; this.uiState.selected = []; this.uiState.drag = null; this.uiState.hover = -1; }
+  _clearGesture() { this.ui.hideTip(); this.gesture = null; this.uiState.selected = []; this.uiState.drag = null; this.uiState.hover = -1; }
   pause() { if (this.screen !== 'play') return; this._clearGesture(); this.paused = true; this.screen = 'pause'; this.ui.hideRadial(); this.ui.show('pause'); this.audio.suspend(); }
   resume() { if (this.screen !== 'pause') return; this.paused = false; this.screen = 'play'; this.ui.show('play'); this.audio.resume(); this.last = performance.now(); }
   setSpeed(k) { this.speed = k; this.ui.setSpeedLabel(); }
@@ -335,7 +343,7 @@ class Game {
     let hover = this.pickCell(p.x, p.y, 40);
     // цепочка: заход в свою клетку добавляет её; возврат на предыдущую — снимает
     if (hover && hover.owner === this.human) {
-      const inside = Math.hypot(p.x - hover.x, p.y - hover.y) < hover.r + 20 / this.renderer.s;
+      const inside = Math.hypot(p.x - hover.x, p.y - hover.y) < hover.r + 8 / this.renderer.s;
       const idx = gs.chain.indexOf(hover.id);
       if (idx < 0 && inside) {
         gs.chain.push(hover.id);
@@ -351,14 +359,27 @@ class Game {
     this.uiState.selected = srcs.length ? srcs : gs.chain;
     this.uiState.drag = { x: p.x, y: p.y };
     this.uiState.hover = hover ? hover.id : -1;
+    this._dragTip(hover, srcs, e);
     // мембрана цели «тянется» навстречу
     if (hover) { const v = this.renderer.views?.[hover.id]; if (v && Math.random() < 0.08) v.impulseAt(Math.atan2(p.y - hover.y, p.x - hover.x), 14, 0.6); }
+  }
+
+  // «нужно ≈N · шлёшь M»: сколько микробов надо принести к цели (гарнизон × защита) и сколько уйдёт сейчас
+  _dragTip(hover, srcs, e) {
+    if (!hover || !srcs.length || hover.owner === this.human) { this.ui.hideTip(); return; }
+    const sim = this.sim;
+    let send = 0;
+    for (const id of srcs) { const c = sim.cells[id]; send += Math.max(1, Math.floor(c.garrison * this.fraction)); }
+    const known = sim.cellVisible(this.human, hover);
+    const def = sim.cellDef(hover);
+    const need = known ? Math.ceil(Math.max(0, hover.garrison) * def) + 1 : null;
+    this.ui.showTip(e.clientX, e.clientY, `нужно ${need == null ? '?' : '≈' + need} · шлёшь ${send}`);
   }
 
   _up(e) {
     const gs = this.gesture;
     if (!gs || gs.id !== e.pointerId) return;
-    this.gesture = null;
+    this.gesture = null; this.ui.hideTip();
     try { this.canvas.releasePointerCapture(e.pointerId); } catch (er) { /* noop */ }
     if (this.screen !== 'play') { this._clearGesture(); return; }
     const p = this._pointerWorld(e);
@@ -389,7 +410,7 @@ class Game {
   _cancel(e) {
     const gs = this.gesture;
     if (!gs || gs.id !== e.pointerId) return;
-    this.gesture = null; this.uiState.selected = []; this.uiState.drag = null; this.uiState.hover = -1;
+    this.gesture = null; this.ui.hideTip(); this.uiState.selected = []; this.uiState.drag = null; this.uiState.hover = -1;
     if (gs.armed) { this.uiState.ring = null; this.armed = null; }
   }
 

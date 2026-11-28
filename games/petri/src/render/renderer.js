@@ -260,6 +260,7 @@ export class PixiRenderer {
     this.field.reset(sim.cells.map((c) => ({ x: c.x, y: c.y, r: c.r, owner: c.owner, level: c.level, type: c.type })));
     this.fieldTex.source.update();
     this.cellOwner = sim.cells.map((c) => c.owner);
+    this.fogDeferred = new Map();
     this.cellLevel = sim.cells.map((c) => c.level);
     this.t0 = performance.now();
     this.maskVal.fill(this.fogOn ? 0 : 1);
@@ -328,6 +329,13 @@ export class PixiRenderer {
 
   _onCapture(id, newOwner, oldOwner, x, y) {
     const sim = this.sim, c = sim.cells[id], v = this.views[id];
+    // вне фокуса смена владельца чужой клетки не видна: показываем прошлого владельца, пока клетка не окажется в фокусе
+    const hs0 = this.humanStrain;
+    if (this.fogOn && newOwner !== hs0 && oldOwner !== hs0 && this.focusAt(c.x, c.y) < 0.5) {
+      const d = this.fogDeferred.get(id);
+      this.fogDeferred.set(id, { from: d ? d.from : oldOwner, to: newOwner, x, y });
+      return;
+    }
     this.field.setOwner(id, oldOwner, newOwner, x, y);
     this.field.setLevel(id, c.level, c.type);
     if (v) { v.startDye(oldOwner, newOwner, x, y); v.squeeze(110); v.impulseAt(Math.atan2(y - c.y, x - c.x), -90, 0.8); v.mit = null; }
@@ -490,6 +498,17 @@ export class PixiRenderer {
         if (gap > 0) nb.push({ ang: Math.atan2(dy, dx), gap });
       }
       const focused = this.fogOn ? this.focusAt(c.x, c.y) > 0.5 : true;
+      let dispOwner = c.owner;
+      if (this.fogOn && this.fogDeferred.size) {
+        const df = this.fogDeferred.get(i);
+        if (df) {
+          if (focused || df.to === hs || df.from === hs) {          // клетка попала в фокус — краситель добегает до новой окраски
+            this.fogDeferred.delete(i);
+            this.field.setOwner(i, df.from, df.to, df.x, df.y);
+            v.startDye(df.from, df.to, df.x, df.y);
+          } else dispOwner = df.from;
+        }
+      }
       // выпуск микробов: мембрана ритмично выпячивается в сторону цели
       if (c.orders.length && c.toxin <= 0) {
         v.budT = (v.budT || 0) - dt;
@@ -497,7 +516,7 @@ export class PixiRenderer {
       }
       let S = v.S;
       if (!S) S = v.S = { microbeFrames: this.microbeFrames, microbeScale: this.cellMicroScale };
-      S.x = c.x; S.y = c.y; S.R = c.r; S.owner = c.owner; S.level = c.level; S.type = c.type; S.spec = c.spec;
+      S.x = c.x; S.y = c.y; S.R = c.r; S.owner = dispOwner; S.level = c.level; S.type = c.type; S.spec = c.spec;
       S.garrison = c.garrison; S.cap = CAP[c.level]; S.toxin = c.toxin; S.px = px; S.neighbors = nb; S.low = this.quality < 0.75;
       v.update(dt, S);
       this._label(i, c, v, focused, dt, px);
@@ -734,8 +753,9 @@ export class PixiRenderer {
       g.stroke({ width: 5 * px, color: 0x23201c, alpha: 0.06 * fade, cap: 'round' });
     }
     const pulse = p.tap ? 0.5 + 0.5 * Math.sin(t * 5) : 1;
-    g.circle(x, y, (p.tap ? 14 + pulse * 6 : 12) * px); g.stroke({ width: 1.4 * px, color: 0x23201c, alpha: 0.5 * fade });
-    g.circle(x, y, 5 * px); g.fill({ color: 0x23201c, alpha: 0.45 * fade });
+    g.circle(x, y, (p.tap ? 14 + pulse * 6 : 12) * px); g.stroke({ width: 1.8 * px, color: 0x23201c, alpha: 0.75 * fade });
+    g.circle(x, y, (p.tap ? 20 + pulse * 9 : 17) * px); g.stroke({ width: 1 * px, color: 0x23201c, alpha: 0.28 * fade });
+    g.circle(x, y, 5 * px); g.fill({ color: 0x23201c, alpha: 0.6 * fade });
     g.circle(x - 1.5 * px, y - 1.8 * px, 1.6 * px); g.fill({ color: 0xfffaf0, alpha: 0.9 * fade });
   }
 

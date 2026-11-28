@@ -69,6 +69,7 @@ export class Ui {
       </div>
     </section>
     <div id="radial" style="display:none"></div>
+    <div class="tip" id="tip"></div>
     <section class="screen" id="s-pause"><div class="veil-full" style="background:rgba(243,238,229,.86)"></div>
       <div class="center"><div class="cap">пауза</div>
         <button class="tbtn hit" data-act="resume">Продолжить</button><button class="tbtn hit" data-act="restart">Заново</button>
@@ -197,12 +198,21 @@ export class Ui {
     const h = $('#hint');
     if (text) { if (h.textContent !== text) h.textContent = text; h.classList.add('on'); } else h.classList.remove('on');
     $('#frac').classList.toggle('hl', hl === 'fraction');
+    $('#b-speed').classList.toggle('hl', hl === 'speed');
     for (const id in this.ablBtns) this.ablBtns[id].classList.toggle('hl', hl === 'ability' && id === 'toxin');
   }
-  toast(text) {
+  toast(text, ms = 1900) {
     const t = $('#toast'); t.textContent = text; t.classList.add('on');
-    clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove('on'), 1900);
+    clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove('on'), ms);
   }
+  // цена цели при свайпе: «нужно ≈N · шлёшь M»
+  showTip(x, y, text) {
+    const t = $('#tip'); if (t.textContent !== text) t.textContent = text;
+    const w = window.innerWidth;
+    t.style.left = Math.max(70, Math.min(w - 70, x)) + 'px'; t.style.top = Math.max(70, y - 34) + 'px';
+    t.classList.add('on');
+  }
+  hideTip() { $('#tip').classList.remove('on'); }
 
   updateHud(sim) {
     const c = this.hudCache;
@@ -265,7 +275,12 @@ export class Ui {
     const iy = -Math.sin(toC) * (r1 + 20), ix = -Math.cos(toC) * 0;
     // подпись — на стороне зон, чтобы не залезать под HUD
     const ty0 = Math.sin(toC) * (r1 + 22) + (Math.sin(toC) > 0 ? 8 : -2), tx0 = Math.cos(toC) * (r1 + 22) * 0.4;
-    svg += `<text class="info" x="${tx0.toFixed(1)}" y="${ty0.toFixed(1)}" text-anchor="middle">${info}</text></svg>`;
+    svg += `<text class="info" x="${tx0.toFixed(1)}" y="${ty0.toFixed(1)}" text-anchor="middle">${info}</text>`;
+    // справка по пунктам: что делает каждый
+    const help = cell.up > 0 ? [] : cell.level < 3 ? [`Рост: вместимость ${CAP[cell.level + 1]}, рост +20 %`]
+      : cell.spec === 0 ? ['Фагоцит: ловит чужих в радиусе 160', 'Капсула: защита ×2, рост +50 %', 'Симбионт: союзникам +25 % роста'] : [];
+    help.forEach((h, i) => { svg += `<text class="help" x="${tx0.toFixed(1)}" y="${(ty0 + (Math.sin(toC) > 0 ? -18 : 18) * (i + 1)).toFixed(1)}" text-anchor="middle">${h}</text>`; });
+    svg += '</svg>';
     el.innerHTML = svg; el.style.display = 'block';
     this._radialT = performance.now();
     el.querySelector('.scrim').onclick = () => { if (performance.now() - this._radialT > 380) this.hideRadial(); };

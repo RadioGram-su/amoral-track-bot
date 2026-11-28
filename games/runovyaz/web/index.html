@@ -101,6 +101,31 @@ h1.title{margin:0;font-size:clamp(46px,15.5vw,92px);line-height:.95;font-weight:
 @keyframes rec{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.12) rotate(2deg)}}
 #over .tap{margin-top:22px}
 #over .tap.wait{opacity:.25;animation:none}
+@media (max-height:520px){
+  #menu{padding-top:calc(env(safe-area-inset-top,0px) + 8px)}
+  h1.title{font-size:clamp(34px,11vh,56px)}
+  .sub{margin-top:4px}
+  .how{display:none}
+  .tap{margin-top:12px}
+  .rec{margin-top:8px}
+  .panel{padding:12px 18px}
+  .btn{min-height:46px;margin-top:8px}
+  #bless h2{font-size:22px}
+  #bless p{margin-bottom:8px}
+  .cards{flex-direction:row;width:min(94vw,780px);gap:8px}
+  .card{flex:1;flex-direction:column;text-align:center;min-height:0;padding:10px 8px;gap:6px}
+  .card .ic{flex-basis:44px;width:44px;height:44px}
+  #newrune h2{font-size:24px;margin:2px 0}
+  #nrCanvas{width:104px;height:104px;margin:0 auto 4px}
+  #nrDesc{font-size:15px}
+  .hint{margin-top:8px}
+  #over h2{font-size:28px}
+  .big{font-size:44px;margin:2px 0}
+  .stats{grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 2px;width:min(94vw,640px)}
+  .stats .wide{grid-column:1/5}
+  #over .tap{margin-top:10px}
+  #newrec{margin-top:4px;font-size:20px}
+}
 @media (prefers-reduced-motion:reduce){.tap,.hint,#newrec{animation:none}.card{animation:none}}
 </style>
 </head>
@@ -509,12 +534,12 @@ const Snd = (function () {
     if (started || !ac) return;
     started = true;
     try {
-      droneGain = ac.createGain(); droneGain.gain.value = 0.15 * 0.5;
+      droneGain = ac.createGain(); droneGain.gain.value = 0.15;   // громкость дрона ~15%
       const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 2.5;
       const lfo = ac.createOscillator(), lfoG = ac.createGain();
       lfo.frequency.value = 0.07; lfoG.gain.value = 140; lfo.connect(lfoG); lfoG.connect(lp.frequency); lfo.start();
       const lfo2 = ac.createOscillator(), lfo2G = ac.createGain();
-      lfo2.frequency.value = 0.13; lfo2G.gain.value = 0.35; lfo2.connect(lfo2G); lfo2G.connect(droneGain.gain); lfo2.start();
+      lfo2.frequency.value = 0.13; lfo2G.gain.value = 0.04; lfo2.connect(lfo2G); lfo2G.connect(droneGain.gain); lfo2.start();
       for (const f of [55, 55.45]) {
         const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
         const g = ac.createGain(); g.gain.value = 0.5; o.connect(g); g.connect(lp); o.start();
@@ -757,7 +782,8 @@ const Snd = (function () {
     tone(55, 'sine', t, 0.25, 0.28, { to: 32 });
   };
 
-  return { unlock, setEnabled, suspend, resume, strokeStart, strokeMove, strokeEnd, S, ensure };
+  function state() { return ac ? ac.state : 'none'; }
+  return { unlock, setEnabled, suspend, resume, strokeStart, strokeMove, strokeEnd, S, ensure, state };
 })();
 
 function vibrate(ms) {
@@ -2181,7 +2207,7 @@ const BEAMCOL = (function () {
   const c = mkCanvas(64, 4), g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 64, 0);
   gr.addColorStop(0, 'rgba(255,243,176,0)'); gr.addColorStop(0.22, 'rgba(255,230,140,0.35)'); gr.addColorStop(0.42, 'rgba(255,248,200,0.85)');
-  gr.addColorStop(0.5, 'rgba(255,255,255,1)'); gr.addColorStop(0.58, 'rgba(255,248,200,0.85)'); gr.addColorStop(0.78, 'rgba(255,230,140,0.35)'); gr.addColorStop(1, 'rgba(255,243,176,0)');
+  gr.addColorStop(0.5, 'rgba(255,250,214,1)'); gr.addColorStop(0.58, 'rgba(255,248,200,0.85)'); gr.addColorStop(0.78, 'rgba(255,230,140,0.35)'); gr.addColorStop(1, 'rgba(255,243,176,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 4); return c;
 })();
 const ICEBAND = (function () {
@@ -2629,7 +2655,7 @@ function drawBeamFx(f) {
   const t = f.t, open = easeOutCubic(clamp(t / 0.1, 0, 1)), al = t < 0.3 ? 1 : clamp(1 - (t - 0.3) / (f.dur - 0.3), 0, 1);
   const w = f.w * open;
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = al * 0.8; ctx.drawImage(BEAMCOL, f.x - w * 1.3, 0, w * 2.6, L.H);
+  ctx.globalAlpha = al * 0.65; ctx.drawImage(BEAMCOL, f.x - w * 1.3, 0, w * 2.6, L.H);
   ctx.globalAlpha = al * 0.9; ctx.fillStyle = '#fffbe8'; ctx.fillRect(f.x - w * 0.07, 0, w * 0.14, L.H);
   ctx.globalAlpha = al * 0.3; ctx.fillStyle = '#ffd96a'; ctx.fillRect(f.x - w * 0.5, 0, w, L.H);
   ctx.globalAlpha = al * 0.45; ctx.drawImage(SPR.beam, f.x - w * 2.2, L.H * 0.78 - w * 2.2, w * 4.4, w * 4.4);
@@ -3363,6 +3389,9 @@ window.__game = {
   toScreen(x, y) { return { x: toScreenX(x), y: toScreenY(y) }; },
   resetFps() { FPS.sum = 0; FPS.cnt = 0; },
   setTimeScale(s) { debugScale = s; },
+  sounds() { return Object.keys(Snd.S); },
+  playSound(name) { Snd.S[name](); return true; },
+  audioState() { return Snd.state(); },
   holdWave(b) { G.holdWave = !!b; },
   gotoWave(n) { if (G.screen !== 'play') return false; G.enemies.length = 0; G.shots.length = 0; G.fx.length = 0; beginWave(n); if (G.screen === 'newrune') closeNewRune(); return true; },
   version: 1

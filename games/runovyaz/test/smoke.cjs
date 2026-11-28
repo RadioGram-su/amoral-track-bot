@@ -224,7 +224,7 @@ const BOT = () => {
   console.log('  бот играет 30 секунд реального времени…');
   await page.evaluate(() => window.__game.skipTutorial());
   const scoreStart = (await st(page)).score;
-  let shotsTaken = 0, maxWave = 1, scoreSeries = [], statesSeen = new Set();
+  let maxWave = 1, scoreSeries = [], statesSeen = new Set();
   const tBot = Date.now();
   while (Date.now() - tBot < 30000) {
     const act = await page.evaluate(BOT);
@@ -232,10 +232,8 @@ const BOT = () => {
     statesSeen.add(s.screen + '/' + s.phase);
     maxWave = Math.max(maxWave, s.wave);
     scoreSeries.push(s.score);
-    if (!shotsTaken && s.enemies.filter(e => e.y > 110 && e.y < 520).length >= 3 && s.score > 0 && Date.now() - tBot > 4000) { await page.screenshot({ path: path.join(SHOTS, 'gameplay-1.png') }); shotsTaken = 1; }
     await sleep(250);
   }
-  if (!shotsTaken) await page.screenshot({ path: path.join(SHOTS, 'gameplay-1.png') });
   s = await st(page);
   check(s.score > scoreStart, `очки растут за 30 с реального времени (${scoreStart} → ${s.score})`);
   check(s.screen !== 'gameover', 'за 30 с бот не потерял башню');
@@ -252,7 +250,11 @@ const BOT = () => {
     if (s.wave !== prevWave) { waveChanges++; prevWave = s.wave; }
     maxWave = Math.max(maxWave, s.wave);
     if (s.screen === 'gameover') break;
+    if (!screenshotted && s.phase === 'combat' && s.wave >= 3 && s.enemies.filter(e => e.y > 110 && e.y < 520).length >= 3) {
+      await sleep(120); await page.screenshot({ path: path.join(SHOTS, 'gameplay-1.png') }); screenshotted = true;
+    }
   }
+  if (!screenshotted) await page.screenshot({ path: path.join(SHOTS, 'gameplay-1.png') });
   s = await st(page);
   check(maxWave >= 4, `бот прошёл минимум 3 волны, дошёл до волны ${maxWave}`);
   check(waveChanges >= 2, `волны сменяются (смен: ${waveChanges + 1})`);
@@ -536,6 +538,20 @@ const BOT = () => {
     await sleep(100);
     muted = await page.evaluate(() => document.body.classList.contains('muted'));
     check(!muted, 'звук включается обратно');
+  }
+
+  // ---- синтез звука: каждый эффект вызывается без ошибок, AudioContext запущен
+  {
+    await page.touchscreen.tap(195, 420);
+    await sleep(300);
+    const info = await page.evaluate(async () => {
+      const g = window.__game, names = g.sounds(), ok = [];
+      g.setSound(true);
+      for (const n of names) { g.playSound(n); ok.push(n); await new Promise(r => setTimeout(r, 30)); }
+      return { state: g.audioState(), count: ok.length, sound: g.state.sound };
+    });
+    check(info.count >= 20 && info.sound, `WebAudio: ${info.count} звуковых эффектов синтезируются без ошибок (AudioContext: ${info.state})`);
+    await sleep(500);
   }
 
   // ---- FPS

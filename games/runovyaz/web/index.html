@@ -1221,7 +1221,7 @@ function resetGame(demo) {
   G.hitStop = 0; G.slowT = 0; G.slowScale = 1; G.deathScale = 1;
   G.shake = 0; G.flashW = 0; G.tintA = 0; G.tint = [255, 255, 255]; G.chroma = 0; G.hurt = 0; G.manaFlash = 0; G.castPulse = 0; G.crystalPulse = 0;
   G.banner = null; G.hint = null; G.bossCount = 0; G.bossSeen = 0;
-  G.tutGate = false; G.ghost = null; G.shotTimer = 0;
+  G.tutGate = false; G.ghost = null; G.runeHint = null; G.shotTimer = 0;
   G.over = { t: 0, newRec: false, shown: false };
   G.holdWave = false; G.offer = []; G.towerCrack = 0; G.golemT = 0; G.deathT = 0;
   for (let i = 0; i < MAXTX; i++) TX[i].on = false;
@@ -1569,7 +1569,7 @@ function updateEnemy(e, dt) {
       const phi = e.seed + e.age * 2.0;
       if (g) {
         const tx = g.x + Math.cos(phi) * e.ro + Math.sin(e.age * 3.1 + e.seed) * 3, ty = g.y + Math.sin(phi * 1.3) * e.ro * 0.8;
-        const k = Math.min(1, 7 * dt);
+        const k = e.vort > 0 ? 0 : Math.min(1, 7 * dt);      // в вихре стая не держится вместе
         e.x += (tx - e.x) * k; e.y += (ty - e.y) * k;
       } else { const d = nearestCrystalDir(e); e.x += d.x * e.speed * dt; e.y += d.y * e.speed * dt; }
       break;
@@ -1624,8 +1624,11 @@ function updateGroups(dt) {
   for (let i = G.groups.length - 1; i >= 0; i--) {
     const g = G.groups[i];
     if (g.n <= 0) { G.groups.splice(i, 1); continue; }
+    let cnt = 0, fz = 0;      // замороженные члены стаи не «убегают» вперёд: центр стаи замедляется
+    for (const e of G.enemies) if (e.group === g && !e.dead) { cnt++; if (e.frozen > 0 || e.hold) fz++; }
+    const k = cnt ? 1 - fz / cnt : 1;
     const dx = CX - g.x, dy = CY - g.y, d = hyp(dx, dy) || 1;
-    g.x += dx / d * g.speed * dt; g.y += dy / d * g.speed * dt;
+    g.x += dx / d * g.speed * dt * k; g.y += dy / d * g.speed * dt * k;
   }
 }
 

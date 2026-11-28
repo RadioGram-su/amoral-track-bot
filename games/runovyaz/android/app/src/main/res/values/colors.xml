@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#FF070512</color>
+    <color name="rune">#FFB388FF</color>
+    <color name="crystal">#FF9FE8FF</color>
+</resources>

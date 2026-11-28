@@ -67,9 +67,13 @@ export const B = {
 
   // --- характеры ИИ ---
   personality: {
-    // aggression: множитель привлекательности атак; econ: склонность к росту; reserve: доля угрозы, оставляемая дома;
-    // homeFrac: минимум гарнизона фронтовой клетки (доля вместимости); support: учёт подкреплений врага;
-    // danger: страх контратаки по захваченной клетке; attacks: атак за одно «думание»
+    // aggression: множитель привлекательности атак; econ: склонность к росту (горизонт окупаемости);
+    // reserve: доля угрозы, оставляемая дома; homeFrac: минимум гарнизона фронтовой клетки (доля вместимости);
+    // support: учёт подкреплений врага; margin: доп. запас удара; minScore: порог выгоды удара по врагу;
+    // maxSources: клеток в синхронном ударе; scav: бонус за ослабленные цели; enemyBias: ценность вражеской
+    // клетки сверх нейтральной; danger: страх контратаки по захваченной клетке; attacks: ударов по врагу за
+    // одно «думание»; expand: тяга к нейтралам; econFirst: рост раньше атаки; lend: щедрость подкреплений из
+    // резерва; counter: тяга к контрудару по клетке, только что бившей по нам
     predator:   { support: 0.3, aggression: 1.35, econ: 0.55, homeFrac: 0.31, reserve: 0.58, margin: 0.0,  minScore: 0.35, maxSources: 4, scav: 0.0, enemyBias: 1.25, danger: 0.35, attacks: 2, expand: 1.0, counter: 0.3 },
     colonizer:  { support: 0.4, aggression: 0.85, econ: 1.1,  homeFrac: 0.31, reserve: 0.58, margin: 0.2,  minScore: 0.6,  maxSources: 5, scav: 0.0, enemyBias: 0.9, danger: 0.6, attacks: 1, expand: 1.1, econFirst: true, lend: 1.6, counter: 1.0 },
     scavenger:  { support: 0.4, aggression: 1.05, econ: 0.9,  homeFrac: 0.34, reserve: 0.68,  margin: 0.05, minScore: 0.45, maxSources: 4, scav: 1.0, enemyBias: 1.1, danger: 0.6, attacks: 1, expand: 0.95, counter: 0.5 },
@@ -93,8 +97,10 @@ export const B = {
   // у полной клетки ×fullK, если рядом дешёвые нейтралы ×cheapK); phagoGain — условная «польза» фагоцита, микробов/с
   aiEcon: { horizon: 100, frontK: 0.4, fullK: 2, cheapK: 0.5, buffer: 2, phagoGain: 0.6 },
 
-  // анти-пат: со временем ИИ становится настойчивее (меньше резервы и маржа, больше источников)
-  impatience: { start: 240, perMin: 0.15, max: 1.0, sources: 5, support: 0.6, lend: 0.8, press: 1.5, feas: 0 },
+  // анти-пат: с start с настойчивость растёт на perMin в минуту до max; при настойчивости 1: резервы ×0.3,
+  // маржа ×0.4 (но не ниже 15%/8%), +sources источников удара, вера в подкрепления врага ×(1−support),
+  // одалживание резерва в обороне ×(1−lend), лидер по силам дожимает (резерв/атака ×(r^press))
+  impatience: { start: 240, perMin: 0.15, max: 1.0, sources: 5, support: 0.6, lend: 0.8, press: 1.5 },
 };
 
 export const STRAIN_NAMES = ['Метиленовый синий', 'Эозин', 'Сафранин', 'Малахитовый зелёный'];

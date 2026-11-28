@@ -5,17 +5,12 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 const SELF = fileURLToPath(import.meta.url);
 const CANDS = {
-  2: [{ cells: 10, fog: false, en: [['passive', null]] }],
-  3: [{ cells: 14, fog: false, en: [['passive', null]] }, { cells: 12, fog: false, en: [['passive', null], ['passive', null]] }],
-  4: [{ cells: 14, fog: false, en: [['passive', null], ['passive', null]] }, { cells: 14, fog: false, en: [['passive', null], ['scavenger', 'easy']] }],
-  5: [{ cells: 16, fog: false, en: [['passive', null], ['passive', null]] }, { cells: 16, fog: false, en: [['passive', null], ['colonizer', 'easy']] }],
-  9: [{ cells: 20, fog: false, en: [['predator', 'medium'], ['scavenger', 'medium']] }, { cells: 20, fog: false, en: [['colonizer', 'medium'], ['scavenger', 'easy']] }],
-  10: [{ cells: 20, fog: true, en: [['predator', 'medium'], ['colonizer', 'medium'], ['scavenger', 'medium']] }, { cells: 20, fog: true, en: [['predator', 'easy'], ['colonizer', 'medium'], ['scavenger', 'medium']] }],
-  11: [{ cells: 20, fog: true, en: [['predator', 'medium'], ['colonizer', 'hard'], ['scavenger', 'medium']] }, { cells: 20, fog: true, en: [['predator', 'medium'], ['colonizer', 'medium'], ['scavenger', 'medium']] }],
-  12: [{ cells: 22, fog: true, en: [['predator', 'hard'], ['colonizer', 'medium'], ['scavenger', 'medium']] }, { cells: 22, fog: true, en: [['predator', 'medium'], ['colonizer', 'medium'], ['scavenger', 'medium']] }],
-  13: [{ cells: 22, fog: true, en: [['scavenger', 'hard'], ['colonizer', 'hard'], ['predator', 'medium']] }, { cells: 22, fog: true, en: [['scavenger', 'medium'], ['colonizer', 'medium'], ['predator', 'medium']] }],
-  14: [{ cells: 24, fog: true, en: [['predator', 'hard'], ['scavenger', 'hard'], ['colonizer', 'medium']] }, { cells: 24, fog: true, en: [['predator', 'medium'], ['scavenger', 'medium'], ['colonizer', 'medium']] }],
-  15: [{ cells: 24, fog: true, en: [['predator', 'hard'], ['colonizer', 'hard'], ['scavenger', 'hard']] }, { cells: 24, fog: true, en: [['predator', 'hard'], ['scavenger', 'medium'], ['colonizer', 'medium']] }],
+  10: [{ cells: 20, fog: true, en: [['predator', 'easy'], ['colonizer', 'easy'], ['scavenger', 'medium']] }, { cells: 20, fog: true, en: [['colonizer', 'easy'], ['scavenger', 'medium'], ['predator', 'easy']] }],
+  11: [{ cells: 20, fog: true, en: [['predator', 'medium'], ['colonizer', 'medium']] }, { cells: 20, fog: true, en: [['colonizer', 'medium'], ['scavenger', 'easy']] }],
+  12: [{ cells: 22, fog: true, en: [['scavenger', 'medium'], ['colonizer', 'medium']] }, { cells: 22, fog: true, en: [['predator', 'medium'], ['scavenger', 'easy']] }],
+  13: [{ cells: 22, fog: true, en: [['predator', 'medium'], ['scavenger', 'easy'], ['colonizer', 'easy']] }, { cells: 22, fog: true, en: [['predator', 'medium'], ['colonizer', 'medium']] }],
+  14: [{ cells: 24, fog: true, en: [['predator', 'medium'], ['scavenger', 'medium']] }, { cells: 24, fog: true, en: [['colonizer', 'medium'], ['scavenger', 'easy']] }],
+  15: [{ cells: 24, fog: true, en: [['predator', 'hard'], ['scavenger', 'medium'], ['colonizer', 'medium']] }, { cells: 24, fog: true, en: [['predator', 'medium'], ['scavenger', 'medium'], ['colonizer', 'easy']] }],
 };
 const CHARS = { predator: 1, colonizer: 1, scavenger: 1, passive: 1 };
 

@@ -1,0 +1,297 @@
+// DOM-интерфейс: экраны и HUD. Тексты по-русски, коротко.
+import { CAMPAIGN } from '../core/campaign.js';
+import { ABILITY_NAMES, ABILITY_ORDER, B, STRAIN_NAMES, PERSONALITY_NAMES, DIFFICULTY_NAMES } from '../core/balance.js';
+import { CSS } from '../render/palette.js';
+import { drawChart } from './chart.js';
+
+export const ICON = {
+  pause: '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M8 6l10 6-10 6z"/></svg>',
+  soundOn: '<svg viewBox="0 0 24 24"><path d="M4 10h3l5-4v12l-5-4H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M17.8 7.2a6.8 6.8 0 0 1 0 9.6"/></svg>',
+  soundOff: '<svg viewBox="0 0 24 24"><path d="M4 10h3l5-4v12l-5-4H4z"/><path d="M16 10l4 4M20 10l-4 4"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg>',
+  dice: '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 4v4h-4"/></svg>',
+};
+
+const star = (f) => `<svg class="star${f ? ' f' : ''}" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.8l6.1-.7z"/></svg>`;
+export const stars = (n) => [0, 1, 2].map((i) => star(i < n)).join('');
+const $ = (s, r = document) => r.querySelector(s);
+const fmtTime = (t) => { const s = Math.max(0, Math.floor(t)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+export { fmtTime };
+
+export function buildDOM(app) {
+  const root = $('#app');
+  root.insertAdjacentHTML('beforeend', `
+  <div id="hud">
+    <div class="top">
+      <button class="icon" id="btnPause" aria-label="Пауза">${ICON.pause}</button>
+      <div class="title"><span class="name" id="hudName"></span><span class="time" id="hudTime">0:00</span></div>
+      <button class="icon txt" id="btnSpeed" aria-label="Скорость">×1</button>
+      <button class="icon" id="btnSoundHud" aria-label="Звук"></button>
+    </div>
+    <div id="popbar"></div>
+    <div class="bottom">
+      <div class="row1">
+        <div id="fraction"><span class="lbl">доля</span>${[25, 50, 75, 100].map((p) => `<button data-f="${p / 100}">${p}</button>`).join('')}</div>
+        <div id="nutr">питание <b>0</b><span class="bar"><i></i></span></div>
+      </div>
+      <div id="abilities"></div>
+    </div>
+  </div>
+  <div id="hint"></div>
+  <div id="toast"></div>
+  <button class="icon corner" id="btnSoundMenu" aria-label="Звук"></button>
+
+  <section class="screen" id="menu">
+    <div class="label">
+      <div class="caps kicker">препарат · стратегия</div>
+      <h1>Петри</h1>
+      <div class="rule"></div>
+      <p>Живая ткань под объективом. Окрась чашку своим штаммом.</p>
+      <div class="meta"><span id="menuStars">★ 0/45</span><span id="menuBest">бой —</span></div>
+    </div>
+    <div class="menu-actions">
+      <button class="btn" id="btnContinue">продолжить <span class="k" id="contK"></span></button>
+      <div class="two"><button class="btn" id="btnCampaign">кампания</button><button class="btn" id="btnQuick">быстрый бой</button></div>
+      <div class="menu-foot">Свайп от синей клетки к чужой — выпустить микробов. Тап по своей — рост.<br><span class="tap">Тапни по чашке, чтобы начать</span></div>
+    </div>
+  </section>
+
+  <section class="screen veil" id="campaign">
+    <div class="sheet">
+      <header><h2>15 препаратов</h2><button class="icon" data-back aria-label="Назад">${ICON.back}</button></header>
+      <div class="body" id="lvList"></div>
+    </div>
+  </section>
+
+  <section class="screen veil" id="quick">
+    <div class="sheet">
+      <header><h2>Быстрый бой</h2><button class="icon" data-back aria-label="Назад">${ICON.back}</button></header>
+      <div class="body form">
+        <div class="field"><span>сид чашки</span><div class="seed"><input id="qSeed" class="mono" inputmode="numeric" maxlength="9"><button class="icon" id="qDice" aria-label="Случайный сид">${ICON.dice}</button></div></div>
+        <div class="field"><span>штаммов-соперников</span><div class="seg" data-k="enemies"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
+        <div class="field"><span>сложность</span><div class="seg" data-k="difficulty"><button data-v="easy">лёгкий</button><button data-v="medium">средний</button><button data-v="hard">сложный</button></div></div>
+        <div class="field"><span>вне фокуса</span><div class="seg" data-k="fog"><button data-v="0">выкл</button><button data-v="1">вкл</button></div></div>
+        <div class="field"><span>размер чашки</span><div class="seg" data-k="size"><button data-v="s">малая</button><button data-v="m">средняя</button><button data-v="l">большая</button></div></div>
+      </div>
+      <footer><button class="btn" id="qStart">начать</button></footer>
+    </div>
+  </section>
+
+  <section class="screen veil" id="pause">
+    <h2>пауза</h2>
+    <div class="col">
+      <button class="btn" id="pResume">продолжить</button>
+      <button class="btn" id="pRestart">заново</button>
+      <button class="btn" id="pSound">звук</button>
+      <button class="btn link" id="pMenu">в меню</button>
+    </div>
+    <div class="resume-hint">или тапни по чашке</div>
+  </section>
+
+  <section class="screen veil" id="journal">
+    <div class="sheet">
+      <header><h2>Журнал наблюдений</h2><span class="mono dim" id="jNo" style="padding-right:12px"></span></header>
+      <div class="body">
+        <div class="entry" id="jEntry"></div>
+        <div class="fig"><canvas id="jChart"></canvas><div class="cap" id="jCap"></div></div>
+        <div class="stamp" id="jStamp">рекорд</div>
+      </div>
+      <footer id="jFoot"><button class="btn" id="jNext">дальше</button><button class="btn" id="jRetry">заново</button><button class="btn link" id="jMenu">в меню</button></footer>
+    </div>
+  </section>`);
+
+  // --- обработчики ---
+  const click = (id, fn) => { const el = typeof id === 'string' ? $('#' + id) : id; el.addEventListener('click', (e) => { e.stopPropagation(); app.audio.unlock(); app.audio.ui(); app.haptic(8); fn(e); }); };
+  click('btnPause', () => app.pause());
+  click('btnSpeed', () => app.setSpeed(app.speed === 1 ? 2 : 1));
+  click('btnSoundHud', () => app.toggleSound());
+  click('btnSoundMenu', () => app.toggleSound());
+  click('btnContinue', () => app.startCampaign(app.nextLevel()));
+  click('btnCampaign', () => app.show('campaign'));
+  click('btnQuick', () => app.show('quick'));
+  document.querySelectorAll('[data-back]').forEach((b) => click(b, () => app.show('menu')));
+  click('pResume', () => app.resume());
+  click('pRestart', () => app.restart());
+  click('pSound', () => app.toggleSound());
+  click('pMenu', () => app.toMenu());
+  click('jNext', () => app.journalNext());
+  click('jRetry', () => app.restart());
+  click('jMenu', () => app.toMenu());
+  click('qDice', () => { $('#qSeed').value = String(Math.floor(Math.random() * 900000) + 100000); });
+  click('qStart', () => {
+    const q = app.quick;
+    q.seed = parseInt($('#qSeed').value, 10) || 1;
+    app.saveSettings();
+    app.startQuick({ seed: q.seed, enemies: q.enemies, difficulty: q.difficulty, fog: q.fog, size: q.size });
+  });
+  document.querySelectorAll('#fraction button').forEach((b) => click(b, () => app.setFraction(parseFloat(b.dataset.f))));
+  document.querySelectorAll('#quick .seg').forEach((seg) => {
+    seg.querySelectorAll('button').forEach((b) => click(b, () => {
+      const k = seg.dataset.k;
+      let v = b.dataset.v;
+      if (k === 'enemies') v = parseInt(v, 10);
+      if (k === 'fog') v = v === '1';
+      app.quick[k] = v;
+      syncQuick(app);
+    }));
+  });
+  $('#qSeed').addEventListener('pointerdown', (e) => e.stopPropagation());
+  // пауза: тап по вуали продолжает
+  $('#pause').addEventListener('click', (e) => { if (!e.target.closest('button')) app.resume(); });
+  // меню: тап по свободному месту — продолжить кампанию
+  $('#menu').addEventListener('click', (e) => {
+    if (e.target.closest('button') || e.target.closest('.label')) return;
+    app.audio.unlock();
+    app.startCampaign(app.nextLevel());
+  });
+  syncSound(app);
+}
+
+export function syncSound(app) {
+  const ic = app.settings.sound ? ICON.soundOn : ICON.soundOff;
+  $('#btnSoundHud').innerHTML = ic;
+  $('#btnSoundMenu').innerHTML = ic;
+  $('#pSound').textContent = app.settings.sound ? 'звук: вкл' : 'звук: выкл';
+}
+
+export function syncQuick(app) {
+  const q = app.quick;
+  $('#qSeed').value = String(q.seed);
+  document.querySelectorAll('#quick .seg').forEach((seg) => {
+    const k = seg.dataset.k;
+    seg.querySelectorAll('button').forEach((b) => {
+      let v = b.dataset.v;
+      const cur = k === 'fog' ? (q.fog ? '1' : '0') : String(q[k]);
+      b.classList.toggle('on', v === cur);
+    });
+  });
+}
+
+export function renderMenu(app) {
+  const total = Object.values(app.progress.stars).reduce((a, b) => a + b, 0);
+  $('#menuStars').textContent = `★ ${total}/45`;
+  const best = app.progress.bestQuick;
+  $('#menuBest').textContent = best ? `лучший бой ${fmtTime(best)}` : 'быстрый бой —';
+  const n = app.nextLevel();
+  $('#contK').textContent = `№${String(n).padStart(2, '0')}`;
+  $('#btnContinue').firstChild.textContent = Object.keys(app.progress.stars).length ? 'продолжить ' : 'начать ';
+}
+
+export function renderCampaign(app) {
+  const list = $('#lvList');
+  list.innerHTML = CAMPAIGN.map((L) => {
+    const st = app.progress.stars[L.n] || 0;
+    const open = app.unlocked(L.n);
+    const best = app.progress.best[L.n];
+    return `<button class="lv${open ? '' : ' locked'}" data-n="${L.n}">
+      <span class="no">${String(L.n).padStart(2, '0')}</span>
+      <span class="t">${L.title}</span>
+      <span class="st">${open ? stars(st) : ''}</span>
+      <span class="d">${L.note}${best ? ` · <span class="mono">${fmtTime(best)}</span>` : ''}</span>
+    </button>`;
+  }).join('');
+  list.querySelectorAll('.lv').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const n = parseInt(b.dataset.n, 10);
+    app.audio.unlock(); app.audio.ui();
+    if (!app.unlocked(n)) { app.toast('сначала пройди предыдущий препарат'); return; }
+    app.startCampaign(n);
+  }));
+}
+
+export function setupHUD(app) {
+  const sim = app.sim;
+  const box = $('#abilities');
+  const abs = ABILITY_ORDER.filter((a) => sim.abilities.includes(a));
+  box.innerHTML = abs.map((a) => `<button data-a="${a}"><span class="n">${ABILITY_NAMES[a].replace('Питательная капля', 'Капля')}</span><span class="c">${B.abilities[a].cost}</span><i class="cd"></i></button>`).join('');
+  box.querySelectorAll('button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); app.audio.unlock(); app.armAbility(b.dataset.a); }));
+  $('#nutr').style.visibility = abs.length ? 'visible' : 'hidden';
+  $('#popbar').innerHTML = sim.strains.map((s, i) => `<i style="background:${CSS.strains[i]};flex-grow:1"></i>`).join('');
+  app.hudCache = {};
+}
+
+export function updateHUD(app) {
+  const sim = app.sim;
+  if (!sim) return;
+  const c = app.hudCache || (app.hudCache = {});
+  const name = app.mode === 'campaign' ? `№${app.level} · ${CAMPAIGN[app.level - 1].title}` : `быстрый бой · сид ${sim.cfg.seed}`;
+  if (c.name !== name) { $('#hudName').textContent = name; c.name = name; }
+  const t = fmtTime(sim.result ? sim.result.time : sim.time);
+  if (c.t !== t) { $('#hudTime').textContent = t; c.t = t; }
+  const sp = `×${app.speed}`;
+  if (c.sp !== sp) { $('#btnSpeed').textContent = sp; c.sp = sp; }
+  const fr = app.fraction;
+  if (c.fr !== fr) { document.querySelectorAll('#fraction button').forEach((b) => b.classList.toggle('on', parseFloat(b.dataset.f) === fr)); c.fr = fr; }
+  const me = sim.strains[app.player];
+  const nut = Math.floor(me.nutrition);
+  if (c.nut !== nut) { $('#nutr b').textContent = nut; $('#nutr .bar i').style.width = `${nut}%`; c.nut = nut; }
+  // кнопки способностей
+  const btns = document.querySelectorAll('#abilities button');
+  btns.forEach((b) => {
+    const a = b.dataset.a;
+    const A = B.abilities[a];
+    const ready = sim.abilityReady(app.player, a);
+    const key = `${ready}|${app.abilityMode === a}|${Math.ceil(me.cd[a])}`;
+    if (b._k !== key) {
+      b._k = key;
+      b.classList.toggle('off', !ready && app.abilityMode !== a);
+      b.classList.toggle('armed', app.abilityMode === a);
+      b.querySelector('.c').textContent = me.cd[a] > 0 ? `${Math.ceil(me.cd[a])} с` : `${A.cost}`;
+    }
+    const cdw = me.cd[a] > 0 ? (1 - me.cd[a] / A.cd) * 100 : (me.nutrition < A.cost ? (me.nutrition / A.cost) * 100 : 100);
+    const w = Math.round(cdw);
+    if (b._w !== w) { b._w = w; b.querySelector('.cd').style.width = `${w}%`; b.querySelector('.cd').style.opacity = w >= 100 ? '0' : '0.55'; }
+  });
+  // полоса численности
+  if ((c.popT || 0) <= sim.time - 0.5) {
+    c.popT = sim.time;
+    const bars = $('#popbar').children;
+    sim.strains.forEach((s, i) => { if (bars[i]) bars[i].style.flexGrow = String(Math.max(0.001, sim.population(i))); });
+  }
+}
+
+export function renderJournal(app, info) {
+  const sim = app.sim;
+  const r = sim.result;
+  const L = app.mode === 'campaign' ? CAMPAIGN[app.level - 1] : null;
+  const won = r && r.playerWon;
+  const winName = r && r.winner >= 0 ? STRAIN_NAMES[r.winner] : '—';
+  $('#jNo').textContent = `запись № ${String(app.progress.entries).padStart(4, '0')}`;
+  const rows = [];
+  rows.push(`<div class="big">${won ? 'Чашка окрашена.' : 'Колония утрачена.'}</div>`);
+  rows.push(`<div class="row"><span>${L ? `препарат №${L.n}` : 'быстрый бой'}</span><b>${L ? L.title : `сид ${sim.cfg.seed}`}</b></div>`);
+  rows.push(`<div class="row"><span>штамм-победитель</span><b><span class="chip" style="background:${r && r.winner >= 0 ? CSS.strains[r.winner] : CSS.ink2}"></span>${winName}</b></div>`);
+  rows.push(`<div class="row"><span>время наблюдения</span><b class="mono">${fmtTime(r ? r.time : sim.time)}${info.best ? ` · рекорд ${fmtTime(info.best)}` : ''}</b></div>`);
+  if (L) rows.push(`<div class="row"><span>оценка</span><b class="st" style="display:flex;gap:3px">${stars(info.stars)}</b></div>`);
+  if (L) rows.push(`<div class="row"><span>условия звёзд</span><b class="dim" style="font-weight:400">победа · быстрее ${fmtTime(L.par)} · без потери стартовой клетки</b></div>`);
+  const me = sim.strains[app.player];
+  rows.push(`<div class="row"><span>клеток захвачено · потеряно</span><b class="mono">${me.captures} · ${me.lost}</b></div>`);
+  rows.push(`<div class="row"><span>микробов выпущено</span><b class="mono">${me.sent}</b></div>`);
+  const foes = sim.strains.filter((s) => s.id !== app.player).map((s) => `${STRAIN_NAMES[s.id].toLowerCase()} — ${PERSONALITY_NAMES[s.personality].toLowerCase()}, ${DIFFICULTY_NAMES[s.difficulty].toLowerCase()}`).join('; ');
+  rows.push(`<div class="row"><span>соперники</span><b style="font-weight:400;font-size:14px">${foes}</b></div>`);
+  $('#jEntry').innerHTML = rows.join('');
+  $('#jCap').textContent = 'Рис. 1. Численность штаммов (гарнизоны + микробы в среде) во времени. Штрихи у оси — захваты клеток.';
+  const next = $('#jNext');
+  next.style.display = L && won && L.n < 15 ? '' : 'none';
+  const stamp = $('#jStamp');
+  stamp.classList.remove('on');
+  stamp.textContent = info.newRecord ? 'рекорд' : '';
+  stamp.style.display = info.newRecord ? '' : 'none';
+  const foot = $('#jFoot');
+  foot.classList.add('wait');
+  setTimeout(() => foot.classList.remove('wait'), 700);
+  requestAnimationFrame(() => {
+    drawChart($('#jChart'), sim, app.player);
+    if (info.newRecord) setTimeout(() => stamp.classList.add('on'), 450);
+  });
+}
+
+let toastT = 0;
+export function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.remove('on'), 2200);
+}

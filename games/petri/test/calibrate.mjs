@@ -5,17 +5,22 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 const SELF = fileURLToPath(import.meta.url);
 const CANDS = {
-  10: [{ cells: 20, fog: true, en: [['scavenger', 'easy'], ['passive', null], ['passive', null]] }, { cells: 18, fog: true, en: [['colonizer', 'easy'], ['passive', null], ['passive', null]] }],
+  7: [{ cells: 18, fog: false, en: [['scavenger', 'easy'], ['colonizer', 'easy']] }, { cells: 18, fog: false, en: [['colonizer', 'easy']] }, { cells: 18, fog: false, en: [['scavenger', 'easy'], ['passive', null]] }],
+  8: [{ cells: 18, fog: true, en: [['colonizer', 'medium']] }, { cells: 18, fog: true, en: [['colonizer', 'easy'], ['scavenger', 'easy']] }],
+  9: [{ cells: 20, fog: false, en: [['colonizer', 'medium'], ['scavenger', 'easy']] }, { cells: 20, fog: false, en: [['colonizer', 'easy'], ['scavenger', 'easy']] }],
+  10: [{ cells: 20, fog: true, en: [['scavenger', 'easy'], ['passive', null], ['passive', null]] }, { cells: 20, fog: true, en: [['scavenger', 'easy'], ['colonizer', 'easy'], ['passive', null]] }],
+  15: [{ cells: 24, fog: true, en: [['predator', 'medium'], ['scavenger', 'medium'], ['colonizer', 'easy']] }, { cells: 24, fog: true, en: [['predator', 'medium'], ['scavenger', 'easy'], ['passive', null]] }, { cells: 24, fog: true, en: [['predator', 'medium'], ['colonizer', 'easy'], ['scavenger', 'easy']] }],
 };
 const CHARS = { predator: 1, colonizer: 1, scavenger: 1, passive: 1 };
 
 async function workerMain(jobs) {
   const { createMatch, step } = await import('../src/core/match.js');
+  const { unlockedTypes, unlockedAbilities } = await import('../src/core/campaign.js');
   const out = [];
   for (const j of jobs) {
     const strains = [{ human: false, character: 'predator', diff: 'medium' }];
     for (const [c, d] of j.en) strains.push({ human: false, character: c, diff: d });
-    const st = createMatch({ seed: j.seed, cells: j.cells, startCount: 2, fog: j.fog, types: ['normal'], abilities: j.abil, strains });
+    const st = createMatch({ seed: j.seed, cells: j.cells, startCount: 2, fog: j.fog, types: unlockedTypes(j.n), abilities: unlockedAbilities(j.n), strains });
     let n = 0;
     while (!st.over && n < 60 * 1200) { step(st); n++; }
     out.push({ key: j.key, won: st.result && st.result.winner === 0, reason: st.result ? st.result.reason : 'unfinished', t: st.t });
@@ -28,7 +33,7 @@ async function main() {
   const jobs = [];
   for (const n of lv) {
     CANDS[n].forEach((c, ci) => {
-      for (let k = 0; k < 20; k++) jobs.push({ key: `L${n}c${ci}`, seed: `cal-${n}-${ci}-${k}`, cells: c.cells, fog: c.fog, en: c.en, abil: n >= 8 ? ['nutrient', 'toxin', 'antibiotic'] : n >= 5 ? ['nutrient', 'toxin'] : n >= 3 ? ['nutrient'] : [] });
+      for (let k = 0; k < 20; k++) jobs.push({ key: `L${n}c${ci}`, seed: `cal2-${n}-${ci}-${k}`, n, cells: c.cells, fog: c.fog, en: c.en });
     });
   }
   const N = Math.max(1, Math.min(os.cpus().length, 6));

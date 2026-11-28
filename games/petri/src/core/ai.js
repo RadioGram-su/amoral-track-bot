@@ -157,7 +157,7 @@ export function aiDecide(st, s) {
         if (have < 1) continue;
         group.push(e);
         avail += have;
-        if (avail >= need || group.length >= 3) break;
+        if (avail >= need || group.length >= 6) break;
       }
       if (avail < need) continue;
       // Синхронный удар нужен только когда одна клетка не справляется; предпочитаем одиночные.
@@ -191,7 +191,7 @@ export function aiDecide(st, s) {
 
   // 5. Натиск: затянувшийся бой в тумане — ИИ давно не атаковал, бьёт сильнейшим источником по
   // ближайшей чужой клетке (даже невидимой). Иначе стороны стоят друг против друга вечно.
-  if (st.t > 240 && st.t - (ai.lastAttack ?? -100) > 30) {
+  if (!ch.passive && st.t > 240 && st.t - (ai.lastAttack ?? -100) > 30) {
     const src = own.filter((c) => c.garrison >= 20 && !isToxic(st, c)).sort((a, b) => b.garrison - a.garrison)[0];
     if (src) {
       let tgt = null;
@@ -227,7 +227,7 @@ export function aiDecide(st, s) {
       for (const m of st.microbes) if (!m.dead && m.s !== s && st.cells[m.to].owner === s) incoming++;
       if (incoming >= 25) cast = { type: 'ability', s, id: 'viscosity', target: null };
     }
-    if (!cast && abil.includes('antibiotic') && ready('antibiotic') && p >= 40) {
+    if (!cast && !ch.passive && abil.includes('antibiotic') && ready('antibiotic') && p >= 40) {
       let bestP = null;
       let bestN = 0;
       for (let i = 0; i < st.microbes.length; i += 3) {
@@ -247,7 +247,7 @@ export function aiDecide(st, s) {
         cast = { type: 'ability', s, id: 'antibiotic', target: { x: bestP.x, y: bestP.y } };
       }
     }
-    if (!cast && abil.includes('toxin') && ready('toxin') && p >= 25) {
+    if (!cast && !ch.passive && abil.includes('toxin') && ready('toxin') && p >= 25) {
       let bt = null;
       let bv = 0;
       for (const t of st.cells) {

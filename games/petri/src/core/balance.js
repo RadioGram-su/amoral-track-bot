@@ -68,9 +68,9 @@ export const ABILITIES = {
 
 // Характеры ИИ. attackMargin — запас захвата прогноза; attackShare — доля гарнизона в удар.
 export const CHARACTERS = {
-  predator:  { name: 'Хищник',       minSource: 0.50, openAt: 80, attackMargin: 0.08, attackShare: 0.9,  upgradeReserve: 25, hotBonus: 1.0, passive: false, minScore: 0.10, desc: 'частые атаки, мало роста' },
+  predator:  { name: 'Хищник',       minSource: 0.50, openAt: 80, attackMargin: 0.08, attackShare: 0.9,  upgradeReserve: 10, hotBonus: 1.0, passive: false, minScore: 0.10, desc: 'частые атаки, мало роста' },
   colonizer: { name: 'Колонизатор',  minSource: 0.50, openAt: 80, attackMargin: 0.15, attackShare: 0.85, upgradeReserve: 6,  hotBonus: 1.0, passive: false, minScore: 0.14, desc: 'рост и оборона, редкие мощные удары' },
-  scavenger: { name: 'Падальщик',    minSource: 0.50, openAt: 80, attackMargin: 0.12, attackShare: 0.85, upgradeReserve: 14, hotBonus: 1.5, passive: false, minScore: 0.12, desc: 'добивает ослабленных и того, кто только что воевал' },
+  scavenger: { name: 'Падальщик',    minSource: 0.50, openAt: 80, attackMargin: 0.12, attackShare: 0.85, upgradeReserve: 8, hotBonus: 1.5, passive: false, minScore: 0.12, desc: 'добивает ослабленных и того, кто только что воевал' },
   passive:   { name: 'Пассивный',    minSource: 1.0,  openAt: 0, attackMargin: 1.0,  attackShare: 0,    upgradeReserve: 8,  hotBonus: 1.0, passive: true,  minScore: 99,   desc: 'растёт и защищается, не атакует' },
 };
 

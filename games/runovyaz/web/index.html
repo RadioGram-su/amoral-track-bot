@@ -1,0 +1,3345 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#070512">
+<title>Руновязь</title>
+<style>
+:root{
+  --bg:#070512; --bg2:#1a0f3a; --fog:#2b1d5c;
+  --txt:#f2ecff; --txt2:#a99ccf;
+  --fire:#ff7a1a; --fire2:#ffd166; --bolt:#9fe8ff; --ice:#7fd8ff; --vortex:#b388ff; --beam:#fff3b0;
+  --font:system-ui,Roboto,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;color:var(--txt);font-family:var(--font);
+  touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+#stage{position:fixed;inset:0;overflow:hidden}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;background:var(--bg)}
+#probe{position:absolute;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+
+/* кнопки поверх игры */
+.ib{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);width:46px;height:46px;border-radius:14px;
+  border:1px solid rgba(179,136,255,.45);background:rgba(20,10,48,.55);color:var(--txt);display:flex;align-items:center;justify-content:center;
+  padding:0;cursor:pointer;z-index:30;touch-action:manipulation;backdrop-filter:none;box-shadow:0 0 14px rgba(138,43,226,.35)}
+.ib:active{background:rgba(70,30,140,.7)}
+.ib svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#btnSound{right:calc(env(safe-area-inset-right,0px) + 10px)}
+#btnPause{right:calc(env(safe-area-inset-right,0px) + 64px);display:none}
+#btnSound .off{display:none}
+body.muted #btnSound .on{display:none}
+body.muted #btnSound .off{display:block}
+
+/* оверлеи */
+.ov{position:absolute;inset:0;display:none;z-index:20;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  padding:calc(env(safe-area-inset-top,0px) + 12px) 18px calc(env(safe-area-inset-bottom,0px) + 12px)}
+.ov.show{display:flex}
+.scrim{background:linear-gradient(180deg,rgba(7,5,18,.78) 0%,rgba(7,5,18,.18) 38%,rgba(7,5,18,.18) 62%,rgba(7,5,18,.86) 100%)}
+.scrim2{background:rgba(7,5,18,.72)}
+h1.title{margin:0;font-size:clamp(46px,15.5vw,92px);line-height:.95;font-weight:900;letter-spacing:.04em;text-transform:uppercase;
+  background:linear-gradient(180deg,#fff 8%,#e6d9ff 38%,#a77bff 78%,#6a3bd6 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 18px rgba(138,43,226,.9)) drop-shadow(0 0 3px rgba(255,255,255,.4))}
+.sub{margin:10px 0 0;color:var(--txt2);font-size:clamp(15px,4.4vw,19px);letter-spacing:.02em}
+.tap{margin-top:34px;font-size:clamp(18px,5.6vw,24px);font-weight:700;color:var(--txt);animation:pulse 1.4s ease-in-out infinite;
+  text-shadow:0 0 16px rgba(179,136,255,.95)}
+@keyframes pulse{0%,100%{opacity:.45;transform:scale(.98)}50%{opacity:1;transform:scale(1.03)}}
+.rec{margin-top:18px;font-size:15px;color:var(--txt2)}
+.rec b{color:var(--fire2);font-weight:800}
+.how{margin:26px 0 0;padding:0;list-style:none;font-size:15px;line-height:1.5;color:var(--txt2);max-width:330px}
+.how li{margin:5px 0}
+.how b{color:var(--txt);font-weight:700}
+.runes-row{display:flex;gap:9px;margin-top:22px;justify-content:center}
+.runes-row i{display:block;width:40px;height:40px;border-radius:12px;border:1px solid rgba(179,136,255,.4);background:rgba(25,12,58,.55)}
+
+.panel{background:linear-gradient(180deg,rgba(38,22,86,.92),rgba(14,8,34,.94));border:1px solid rgba(179,136,255,.5);border-radius:22px;
+  padding:22px 20px;width:min(86vw,360px);box-shadow:0 0 40px rgba(138,43,226,.45),inset 0 0 30px rgba(138,43,226,.18)}
+.panel h2{margin:0 0 6px;font-size:28px;font-weight:900;letter-spacing:.03em}
+.btn{display:block;width:100%;min-height:52px;margin-top:12px;border-radius:15px;border:1px solid rgba(179,136,255,.55);
+  background:rgba(70,38,150,.5);color:var(--txt);font:700 18px var(--font);cursor:pointer;touch-action:manipulation}
+.btn:active{background:rgba(120,70,230,.7)}
+.btn.primary{background:linear-gradient(180deg,#8a4dff,#5a27c9);border-color:#cdb4ff;box-shadow:0 0 22px rgba(138,77,255,.65)}
+
+/* благословения */
+#bless h2{font-size:clamp(24px,7vw,32px);margin:0 0 4px;font-weight:900;text-shadow:0 0 18px rgba(179,136,255,.9)}
+#bless p{margin:0 0 16px;color:var(--txt2);font-size:15px}
+.cards{display:flex;flex-direction:column;gap:11px;width:min(90vw,380px)}
+.card{display:flex;align-items:center;gap:14px;text-align:left;min-height:84px;padding:12px 14px;border-radius:18px;cursor:pointer;
+  border:1px solid rgba(179,136,255,.55);color:var(--txt);font-family:var(--font);touch-action:manipulation;
+  background:linear-gradient(135deg,rgba(60,30,130,.85),rgba(20,10,50,.9));box-shadow:0 0 20px rgba(138,43,226,.35);
+  animation:cardin .45s cubic-bezier(.2,1.4,.4,1) both}
+.card:nth-child(2){animation-delay:.08s}.card:nth-child(3){animation-delay:.16s}
+@keyframes cardin{from{opacity:0;transform:translateY(26px) scale(.92)}to{opacity:1;transform:none}}
+.card:active,.card.sel{background:linear-gradient(135deg,rgba(110,60,230,.9),rgba(40,20,100,.95));border-color:#e6d9ff}
+.card .ic{flex:0 0 52px;width:52px;height:52px;border-radius:15px;display:flex;align-items:center;justify-content:center;
+  background:rgba(7,5,18,.6);border:1px solid rgba(255,255,255,.18)}
+.card .ic svg{width:34px;height:34px;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.card b{display:block;font-size:18px;font-weight:800;margin-bottom:3px}
+.card span{display:block;font-size:15px;color:var(--txt2);line-height:1.3}
+
+/* новая руна */
+#newrune .panel{padding-top:18px}
+#newrune .kick{font-size:15px;color:var(--txt2);letter-spacing:.14em;text-transform:uppercase}
+#newrune h2{font-size:30px;margin:4px 0 8px}
+#nrCanvas{width:190px;height:190px;display:block;margin:2px auto 8px}
+#nrDesc{margin:0;font-size:16px;line-height:1.4;color:var(--txt)}
+#nrCost{margin:6px 0 0;font-size:15px;color:var(--txt2)}
+.hint{margin-top:16px;font-size:16px;font-weight:700;animation:pulse 1.4s ease-in-out infinite}
+
+/* итог */
+#over h2{font-size:clamp(32px,10vw,46px);margin:0;font-weight:900;letter-spacing:.04em;text-shadow:0 0 24px rgba(255,59,107,.8)}
+.big{font-size:clamp(46px,15vw,70px);font-weight:900;line-height:1.05;margin:8px 0 2px;color:#fff;text-shadow:0 0 22px rgba(179,136,255,.95)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:10px 0 4px;width:min(86vw,340px);font-size:15px;color:var(--txt2);text-align:left}
+.stats div{background:rgba(25,12,58,.6);border:1px solid rgba(179,136,255,.28);border-radius:12px;padding:8px 11px}
+.stats b{display:block;color:var(--txt);font-size:19px;font-weight:800;margin-top:1px}
+.stats .wide{grid-column:1/3}
+#newrec{display:none;margin:10px 0 0;font-size:24px;font-weight:900;color:var(--fire2);text-shadow:0 0 20px rgba(255,122,26,.95);animation:rec 1s ease-in-out infinite}
+#newrec.show{display:block}
+@keyframes rec{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.12) rotate(2deg)}}
+#over .tap{margin-top:22px}
+#over .tap.wait{opacity:.25;animation:none}
+@media (prefers-reduced-motion:reduce){.tap,.hint,#newrec{animation:none}.card{animation:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="probe"></div>
+
+  <button id="btnPause" class="ib" aria-label="Пауза" type="button">
+    <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
+  </button>
+  <button id="btnSound" class="ib" aria-label="Звук" type="button">
+    <svg class="on" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
+    <svg class="off" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
+  </button>
+
+  <div id="menu" class="ov scrim">
+    <h1 class="title">Руновязь</h1>
+    <p class="sub">Рисуй руны. Властвуй над стихиями.</p>
+    <ul class="how">
+      <li><b>Рисуй пальцем</b> руну поверх врага — «^» это огонь</li>
+      <li><b>Лёд + огонь</b> = паровой взрыв. Ищи реакции!</li>
+    </ul>
+    <div class="tap">Тапни, чтобы начать</div>
+    <div class="rec" id="menuRec"></div>
+  </div>
+
+  <div id="pause" class="ov scrim2">
+    <div class="panel">
+      <h2>Пауза</h2>
+      <button class="btn primary" id="pbResume" type="button">Продолжить</button>
+      <button class="btn" id="pbRestart" type="button">Заново</button>
+      <button class="btn" id="pbSound" type="button">Звук: вкл</button>
+    </div>
+  </div>
+
+  <div id="bless" class="ov scrim2">
+    <h2>Благословение</h2>
+    <p>Выбери один дар башни</p>
+    <div class="cards" id="cards"></div>
+  </div>
+
+  <div id="newrune" class="ov scrim2">
+    <div class="panel">
+      <div class="kick">Новая руна</div>
+      <h2 id="nrName">Молния</h2>
+      <canvas id="nrCanvas" width="380" height="380"></canvas>
+      <p id="nrDesc"></p>
+      <p id="nrCost"></p>
+      <div class="hint">Тапни, чтобы продолжить</div>
+    </div>
+  </div>
+
+  <div id="over" class="ov scrim2">
+    <h2>Башня пала</h2>
+    <div class="big" id="ovScore">0</div>
+    <div id="newrec">Новый рекорд!</div>
+    <div class="stats">
+      <div>Волна<b id="ovWave">1</b></div>
+      <div>Убито<b id="ovKills">0</b></div>
+      <div>Рекорд<b id="ovBest">0</b></div>
+      <div>Лучшая волна<b id="ovBestWave">0</b></div>
+      <div class="wide">Лучшая реакция<b id="ovReact">—</b></div>
+    </div>
+    <div class="tap wait" id="ovTap">Тапни, чтобы снова</div>
+  </div>
+</div>
+<script>
+'use strict';
+// ============================================================================
+//  РУНОВЯЗЬ — рисуй руны пальцем, властвуй над стихиями.
+//  Один самодостаточный файл: Canvas 2D + WebAudio, ни одного сетевого запроса.
+// ============================================================================
+
+// ---------- константы и палитра ----------
+const WORLD_W = 400;          // ширина мира в игровых единицах (высота — по пропорции экрана)
+const STEP = 1 / 120;         // фиксированный шаг симуляции
+const TAU = Math.PI * 2;
+const PAL = {
+  night0: '#070512', night1: '#1a0f3a', fog: '#2b1d5c',
+  fire0: '#ff7a1a', fire1: '#ffd166',
+  bolt: '#9fe8ff', boltCore: '#ffffff',
+  ice0: '#7fd8ff', ice1: '#e8fbff',
+  vortex: '#b388ff', beam: '#fff3b0',
+  enemy: '#120a1f', aura: '#8a2be2', eye: '#ff3b6b',
+  ui: '#f2ecff', ui2: '#a99ccf'
+};
+const FONT = 'system-ui, Roboto, "Segoe UI", sans-serif';
+
+// руны: ключи — имена для хуков автотеста
+const RUNES = ['fire', 'lightning', 'ice', 'vortex', 'beam'];
+const RUNE = {
+  fire:      { title: 'Огонь',  cost: 20, unlock: 1, c: '#ff7a1a', c2: '#ffd166', rgb: [255, 140, 40],
+               desc: 'Огненный шар бьёт туда, где нарисована руна, и поджигает врагов.', gesture: 'галочка вверх «^»' },
+  lightning: { title: 'Молния', cost: 25, unlock: 2, c: '#9fe8ff', c2: '#ffffff', rgb: [159, 232, 255],
+               desc: 'Молния бьёт ближайшего врага и перескакивает цепью на соседей.', gesture: 'зигзаг «Z»' },
+  ice:       { title: 'Лёд',    cost: 20, unlock: 3, c: '#7fd8ff', c2: '#e8fbff', rgb: [127, 216, 255],
+               desc: 'Ледяная волна вдоль линии замораживает всех, кого заденет.', gesture: 'горизонтальная линия «—»' },
+  vortex:    { title: 'Вихрь',  cost: 30, unlock: 4, c: '#b388ff', c2: '#e6d9ff', rgb: [179, 136, 255],
+               desc: 'Круг рождает вихрь: он стягивает врагов в центр и крутит их.', gesture: 'круг «O»' },
+  beam:      { title: 'Луч',    cost: 35, unlock: 6, c: '#fff3b0', c2: '#ffffff', rgb: [255, 243, 176],
+               desc: 'Столб света на всю высоту экрана сжигает всё в колонне.', gesture: 'вертикальная линия «|»' }
+};
+const RUNE_ALIAS = { 'огонь': 'fire', 'молния': 'lightning', 'лёд': 'ice', 'лед': 'ice', 'вихрь': 'vortex', 'луч': 'beam',
+  fireball: 'fire', flame: 'fire', bolt: 'lightning', thunder: 'lightning', frost: 'ice', whirl: 'vortex', tornado: 'vortex',
+  light: 'beam', ray: 'beam', pillar: 'beam' };
+
+// ---------- утилиты ----------
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const rndi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
+const pick = a => a[(Math.random() * a.length) | 0];
+const hyp = Math.hypot;
+function easeOutBack(t) { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
+function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+function rgba(rgb, a) { return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + a + ')'; }
+function normName(n) {
+  n = String(n || '').toLowerCase();
+  return RUNE[n] ? n : (RUNE_ALIAS[n] || null);
+}
+
+// ---------- хранилище (localStorage может быть недоступно) ----------
+const memStore = {};
+const store = {
+  get(k, d) {
+    try { const v = localStorage.getItem('runovyaz.' + k); if (v !== null) return JSON.parse(v); } catch (e) { /* недоступно */ }
+    return (k in memStore) ? memStore[k] : d;
+  },
+  set(k, v) {
+    memStore[k] = v;
+    try { localStorage.setItem('runovyaz.' + k, JSON.stringify(v)); } catch (e) { /* недоступно */ }
+  }
+};
+const prefs = {
+  sound: store.get('sound', true) !== false,
+  best: store.get('best', { score: 0, wave: 0 }),
+  tutDone: store.get('tutorial', false) === true
+};
+if (!prefs.best || typeof prefs.best.score !== 'number') prefs.best = { score: 0, wave: 0 };
+
+const reducedMotion = (() => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+
+// ---------- DOM ----------
+const $ = id => document.getElementById(id);
+const cv = $('c');
+const ctx = cv.getContext('2d', { alpha: false });
+const probe = $('probe');
+
+// ---------- качество (авто-понижение при низком FPS) ----------
+const Q = { p: 1, res: 1, locked: false, fps: 60, lowWin: 0, highWin: 0 };
+function pc(n) { return Math.max(1, Math.round(n * Q.p)); }   // масштабирование числа частиц
+
+// ---------- раскладка: мир (400 × H) вписан над нижней панелью ----------
+const L = { cw: 360, ch: 640, dpr: 1, k: 1, scale: 1, ox: 0, oy: 0, H: 700, panel: 84, panelTop: 556, safeT: 0, safeB: 0, safeR: 0 };
+let CX = 200, CY = 560;       // кристалл башни (мировые координаты)
+let GROUND = 690, TOWER_TOP = 610;
+function resize() {
+  const cw = Math.max(200, window.innerWidth || 360), ch = Math.max(300, window.innerHeight || 640);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2) * Q.res;
+  cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+  L.cw = cw; L.ch = ch; L.dpr = dpr;
+  try {
+    const cs = getComputedStyle(probe);
+    L.safeT = parseFloat(cs.paddingTop) || 0; L.safeB = parseFloat(cs.paddingBottom) || 0; L.safeR = parseFloat(cs.paddingRight) || 0;
+  } catch (e) { /* ничего */ }
+  L.panel = 84 + L.safeB;
+  L.panelTop = ch - L.panel;
+  const areaH = ch - L.panel;
+  const H = clamp(WORLD_W * areaH / cw, 520, 1100);
+  const scale = Math.min(cw / WORLD_W, areaH / H);
+  L.H = H; L.scale = scale; L.ox = (cw - WORLD_W * scale) / 2; L.oy = (areaH - H * scale) / 2; L.k = scale * dpr;
+  GROUND = H * 0.955; TOWER_TOP = H * 0.872; CX = WORLD_W / 2; CY = H * 0.765;
+  if (typeof rebuildStatic === 'function') rebuildStatic();
+}
+const toWorld = (px, py) => ({ x: (px - L.ox) / L.scale, y: (py - L.oy) / L.scale });
+const toScreenX = x => L.ox + x * L.scale;
+const toScreenY = y => L.oy + y * L.scale;
+// ============================================================================
+//  РАСПОЗНАВАТЕЛЬ РУН — $1 Unistroke Recognizer (без инвариантности к повороту)
+//  Чистая функция: никаких зависимостей от DOM.
+//  1) ресэмплинг до 64 точек  2) масштаб (к квадрату; «плоские» жесты — с сохранением
+//  пропорций)  3) перенос центроида в 0  4) golden section search по углу ±20°
+// ============================================================================
+const Rec = (function () {
+  const N = 64, SIZE = 250;
+  const ANG = 20 * Math.PI / 180, ANG_PREC = 1.5 * Math.PI / 180;
+  const PHI = 0.5 * (-1 + Math.sqrt(5));
+  const FLAT = 0.3;                 // отношение стандартных отклонений по главным осям: «плоский» жест
+  const HALF_DIAG = 0.5 * Math.sqrt(2 * SIZE * SIZE);
+  const THRESHOLD = 0.76;           // порог уверенности (score)
+  const MARGIN = 0.0;               // зазор между лучшей руной и второй по классу
+
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function pathLength(p) { let d = 0; for (let i = 1; i < p.length; i++) d += dist(p[i - 1], p[i]); return d; }
+
+  // сглаживание скользящим средним (концы фиксированы)
+  function smooth(p, passes) {
+    let a = p;
+    for (let k = 0; k < passes; k++) {
+      const b = new Array(a.length);
+      b[0] = a[0]; b[a.length - 1] = a[a.length - 1];
+      for (let i = 1; i < a.length - 1; i++) {
+        b[i] = { x: (a[i - 1].x + 2 * a[i].x + a[i + 1].x) / 4, y: (a[i - 1].y + 2 * a[i].y + a[i + 1].y) / 4 };
+      }
+      a = b;
+    }
+    return a;
+  }
+
+  function resample(pts, n) {
+    const src = pts.slice();
+    const I = pathLength(src) / (n - 1);
+    const out = [{ x: src[0].x, y: src[0].y }];
+    if (!(I > 0)) { while (out.length < n) out.push({ x: src[0].x, y: src[0].y }); return out; }
+    let D = 0;
+    for (let i = 1; i < src.length; i++) {
+      const d = dist(src[i - 1], src[i]);
+      if (d > 0 && D + d >= I) {
+        const t = (I - D) / d;
+        const q = { x: src[i - 1].x + t * (src[i].x - src[i - 1].x), y: src[i - 1].y + t * (src[i].y - src[i - 1].y) };
+        out.push(q);
+        src.splice(i, 0, q);
+        D = 0;
+      } else D += d;
+    }
+    while (out.length < n) { const l = src[src.length - 1]; out.push({ x: l.x, y: l.y }); }
+    if (out.length > n) out.length = n;
+    return out;
+  }
+
+  // убрать «дребезг»: близкие точки подряд
+  function dedupe(pts) {
+    const out = [pts[0]];
+    for (let i = 1; i < pts.length; i++) if (dist(pts[i], out[out.length - 1]) > 0.35) out.push(pts[i]);
+    if (out.length < 2) out.push(pts[pts.length - 1]);
+    return out;
+  }
+
+  function bbox(p) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const q of p) { if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; }
+    return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
+  }
+
+  function normalize(raw) {
+    let p = dedupe(raw);
+    // предварительное сглаживание и ресэмплинг: гасит шум и неравномерную плотность точек
+    p = resample(p, 128);
+    p = smooth(p, 3);
+    p = resample(p, N);
+    let cx = 0, cy = 0;
+    for (const q of p) { cx += q.x; cy += q.y; }
+    cx /= N; cy /= N;
+    let sxx = 0, syy = 0, sxy = 0;
+    for (const q of p) { const dx = q.x - cx, dy = q.y - cy; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+    sxx /= N; syy /= N; sxy /= N;
+    const m = (sxx + syy) / 2, r = Math.sqrt(((sxx - syy) / 2) ** 2 + sxy * sxy);
+    const l1 = m + r, l2 = Math.max(0, m - r);
+    const ratio = Math.sqrt(l2 / Math.max(l1, 1e-9));
+    const bb = bbox(p);
+    const flat = ratio < FLAT || bb.w < 1e-6 || bb.h < 1e-6;
+    let sx, sy;
+    if (flat) { sx = sy = SIZE / Math.max(bb.w, bb.h, 1e-6); }
+    else { sx = SIZE / bb.w; sy = SIZE / bb.h; }
+    for (const q of p) { q.x *= sx; q.y *= sy; }
+    cx *= sx; cy *= sy;
+    for (const q of p) { q.x -= cx; q.y -= cy; }
+    return p;
+  }
+
+  function distAtAngle(p, T, th) {
+    const c = Math.cos(th), s = Math.sin(th);
+    let d = 0;
+    for (let i = 0; i < p.length; i++) {
+      const x = p[i].x * c - p[i].y * s, y = p[i].x * s + p[i].y * c;
+      d += Math.hypot(x - T[i].x, y - T[i].y);
+    }
+    return d / p.length;
+  }
+  // golden section search по углу в диапазоне [-ANG, +ANG]
+  function distAtBestAngle(p, T) {
+    let a = -ANG, b = ANG;
+    let x1 = PHI * a + (1 - PHI) * b, f1 = distAtAngle(p, T, x1);
+    let x2 = (1 - PHI) * a + PHI * b, f2 = distAtAngle(p, T, x2);
+    while (Math.abs(b - a) > ANG_PREC) {
+      if (f1 < f2) { b = x2; x2 = x1; f2 = f1; x1 = PHI * a + (1 - PHI) * b; f1 = distAtAngle(p, T, x1); }
+      else { a = x1; x1 = x2; f1 = f2; x2 = (1 - PHI) * a + PHI * b; f2 = distAtAngle(p, T, x2); }
+    }
+    return Math.min(f1, f2);
+  }
+
+  // ---------- идеальные формы рун (единичный квадрат) ----------
+  function line(a, b, n) { const o = []; for (let i = 0; i <= n; i++) { const t = i / n; o.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }); } return o; }
+  function poly(pts, per) {
+    let o = [];
+    for (let i = 1; i < pts.length; i++) { const seg = line(pts[i - 1], pts[i], per); if (i > 1) seg.shift(); o = o.concat(seg); }
+    return o;
+  }
+  // базовая форма руны (возвращает ломаную в [0..1]², начало — «естественное» направление)
+  function shape(name, v) {
+    v = v || {};
+    switch (name) {
+      case 'fire': { const hr = v.hr || 1, ax = v.ax == null ? 0.5 : v.ax; return poly([{ x: 0, y: hr }, { x: ax, y: 0 }, { x: 1, y: hr }], 24); }
+      case 'lightning': {
+        const s = v.slant || 0, k = v.k == null ? 0 : v.k;
+        return poly([{ x: 0, y: s }, { x: 1, y: -s * 0.5 }, { x: k, y: 1 + s * 0.5 }, { x: 1, y: 1 + s }], 22);
+      }
+      case 'ice': { const sag = v.sag || 0; const o = line({ x: 0, y: 0 }, { x: 1, y: 0 }, 40); for (const q of o) q.y = sag * 4 * q.x * (1 - q.x); return o; }
+      case 'beam': { const sag = v.sag || 0; const o = line({ x: 0, y: 0 }, { x: 0, y: 1 }, 40); for (const q of o) q.x = sag * 4 * q.y * (1 - q.y); return o; }
+      case 'vortex': {
+        const o = [], turns = v.turns || 1, st = v.start || 0, dir = v.dir || 1, ar = v.ar || 1;
+        const n = Math.round(80 * turns);
+        for (let i = 0; i <= n; i++) {
+          const a = st + dir * (i / 80) * Math.PI * 2;
+          o.push({ x: 0.5 + 0.5 * ar * Math.cos(a), y: 0.5 + 0.5 * Math.sin(a) });
+        }
+        return o;
+      }
+    }
+    return [];
+  }
+
+  // ---------- шаблоны: несколько вариантов на руну, оба направления ----------
+  const templates = [];
+  function addT(name, pts) {
+    templates.push({ name, pts: normalize(pts.map(q => ({ x: q.x * 100, y: q.y * 100 }))) });
+    templates.push({ name, pts: normalize(pts.slice().reverse().map(q => ({ x: q.x * 100, y: q.y * 100 }))) });
+  }
+  (function build() {
+    for (const hr of [1.0, 0.75, 0.55, 0.3]) for (const ax of [0.5, 0.4, 0.6]) addT('fire', shape('fire', { hr, ax }));
+    for (const slant of [0, 0.08, -0.08]) for (const k of [0, 0.15, -0.1]) addT('lightning', shape('lightning', { slant, k }));
+    for (const sag of [0, 0.05, -0.05]) { addT('ice', shape('ice', { sag })); addT('beam', shape('beam', { sag })); }
+    for (let s = 0; s < 10; s++) for (const dir of [1, -1]) for (const turns of [1, 1.12]) for (const ar of [1, 0.8]) {
+      templates.push({ name: 'vortex', pts: normalize(shape('vortex', { start: s * Math.PI * 2 / 10, dir, turns, ar }).map(q => ({ x: q.x * 100, y: q.y * 100 }))) });
+    }
+  })();
+
+  // best по каждому классу
+  function scores(raw) {
+    const p = normalize(raw);
+    const best = {};
+    for (const t of templates) {
+      const d = distAtBestAngle(p, t.pts);
+      if (!(t.name in best) || d < best[t.name]) best[t.name] = d;
+    }
+    const out = {};
+    for (const k in best) out[k] = Math.max(0, 1 - best[k] / HALF_DIAG);
+    return out;
+  }
+
+  // points: массив {x,y} или [x,y]; возвращает {name, score} (name=null, если не распознано)
+  function recognize(points) {
+    const pts = [];
+    for (const q of points || []) {
+      if (Array.isArray(q)) pts.push({ x: +q[0], y: +q[1] }); else if (q && isFinite(q.x) && isFinite(q.y)) pts.push({ x: +q.x, y: +q.y });
+    }
+    if (pts.length < 2 || pathLength(pts) < 1) return { name: null, score: 0 };
+    const sc = scores(pts);
+    let bn = null, bs = -1, second = -1;
+    for (const k in sc) { if (sc[k] > bs) { second = bs; bs = sc[k]; bn = k; } else if (sc[k] > second) second = sc[k]; }
+    if (bs < THRESHOLD || bs - second < MARGIN) return { name: null, score: bs, best: bn };
+    return { name: bn, score: bs };
+  }
+
+  return { recognize, scores, normalize, shape, templates, SIZE, THRESHOLD, pathLength };
+})();
+// ============================================================================
+//  ЗВУК — только синтез через WebAudio (ни одного файла)
+// ============================================================================
+const Snd = (function () {
+  let ac = null, master = null, comp = null, noiseBuf = null;
+  let droneGain = null, strokeGain = null, strokeFilt = null, strokeSrc = null;
+  let started = false;
+  const lastPlay = {};
+
+  function ensure() {
+    if (ac) return ac;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ac = new AC();
+      comp = ac.createDynamicsCompressor();
+      comp.threshold.value = -16; comp.knee.value = 14; comp.ratio.value = 7; comp.attack.value = 0.004; comp.release.value = 0.2;
+      master = ac.createGain();
+      master.gain.value = prefs.sound ? 0.85 : 0;
+      master.connect(comp); comp.connect(ac.destination);
+      // шум
+      const len = Math.floor(ac.sampleRate * 1.6);
+      noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    } catch (e) { ac = null; }
+    return ac;
+  }
+  function ok() { return ac && master && prefs.sound; }
+  function throttle(name, ms) {
+    const now = performance.now();
+    if (lastPlay[name] && now - lastPlay[name] < ms) return true;
+    lastPlay[name] = now; return false;
+  }
+
+  function startAmbient() {
+    if (started || !ac) return;
+    started = true;
+    try {
+      droneGain = ac.createGain(); droneGain.gain.value = 0.15 * 0.5;
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 2.5;
+      const lfo = ac.createOscillator(), lfoG = ac.createGain();
+      lfo.frequency.value = 0.07; lfoG.gain.value = 140; lfo.connect(lfoG); lfoG.connect(lp.frequency); lfo.start();
+      const lfo2 = ac.createOscillator(), lfo2G = ac.createGain();
+      lfo2.frequency.value = 0.13; lfo2G.gain.value = 0.35; lfo2.connect(lfo2G); lfo2G.connect(droneGain.gain); lfo2.start();
+      for (const f of [55, 55.45]) {
+        const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+        const g = ac.createGain(); g.gain.value = 0.5; o.connect(g); g.connect(lp); o.start();
+      }
+      const o3 = ac.createOscillator(); o3.type = 'sine'; o3.frequency.value = 82.4;
+      const g3 = ac.createGain(); g3.gain.value = 0.25; o3.connect(g3); g3.connect(lp); o3.start();
+      lp.connect(droneGain); droneGain.connect(master);
+    } catch (e) { /* ничего */ }
+  }
+
+  function unlock() {
+    if (!ensure()) return;
+    try { if (ac.state === 'suspended') ac.resume(); } catch (e) { /* ничего */ }
+    startAmbient();
+  }
+  function setEnabled(on) {
+    prefs.sound = !!on;
+    if (master && ac) { try { master.gain.setTargetAtTime(on ? 0.85 : 0, ac.currentTime, 0.03); } catch (e) { /* ничего */ } }
+    if (on) unlock();
+  }
+  function suspend() { try { if (ac && ac.state === 'running') ac.suspend(); } catch (e) { /* ничего */ } }
+  function resume() { try { if (ac && ac.state === 'suspended' && prefs.sound) ac.resume(); } catch (e) { /* ничего */ } }
+
+  // --- примитивы ---
+  function tone(freq, type, t0, dur, vol, o) {
+    o = o || {};
+    const osc = ac.createOscillator(); osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(Math.max(1, o.to), t0 + dur);
+    if (o.detune) osc.detune.value = o.detune;
+    const g = ac.createGain();
+    const a = o.attack || 0.004;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    let node = osc;
+    if (o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; osc.connect(f); node = f; }
+    node.connect(g); g.connect(o.dest || master);
+    osc.start(t0); osc.stop(t0 + dur + 0.05);
+    return osc;
+  }
+  function noise(t0, dur, vol, o) {
+    o = o || {};
+    const src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const f = ac.createBiquadFilter(); f.type = o.type || 'lowpass';
+    f.frequency.setValueAtTime(o.f0 || 1200, t0);
+    if (o.f1) f.frequency.exponentialRampToValueAtTime(Math.max(20, o.f1), t0 + dur);
+    f.Q.value = o.q || 0.8;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + (o.attack || 0.003));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(f); f.connect(g); g.connect(o.dest || master);
+    src.start(t0, Math.random() * 1.0); src.stop(t0 + dur + 0.05);
+  }
+
+  // --- росчерк: шорох фильтрованного шума ---
+  function strokeStart() {
+    if (!ok()) return;
+    try {
+      strokeEnd();
+      strokeSrc = ac.createBufferSource(); strokeSrc.buffer = noiseBuf; strokeSrc.loop = true;
+      strokeFilt = ac.createBiquadFilter(); strokeFilt.type = 'bandpass'; strokeFilt.frequency.value = 1200; strokeFilt.Q.value = 1.4;
+      strokeGain = ac.createGain(); strokeGain.gain.value = 0.0001;
+      strokeSrc.connect(strokeFilt); strokeFilt.connect(strokeGain); strokeGain.connect(master);
+      strokeSrc.start(0, Math.random());
+    } catch (e) { strokeSrc = null; }
+  }
+  function strokeMove(speed) {   // speed в px/с
+    if (!strokeSrc || !ac) return;
+    try {
+      const s = clamp(speed / 1800, 0, 1);
+      strokeFilt.frequency.setTargetAtTime(700 + s * 3200, ac.currentTime, 0.03);
+      strokeGain.gain.setTargetAtTime(0.012 + s * 0.11, ac.currentTime, 0.03);
+    } catch (e) { /* ничего */ }
+  }
+  function strokeEnd() {
+    if (!strokeSrc) return;
+    try {
+      strokeGain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.04);
+      const s = strokeSrc; strokeSrc = null;
+      setTimeout(() => { try { s.stop(); } catch (e) { /* ничего */ } }, 260);
+    } catch (e) { strokeSrc = null; }
+  }
+
+  // --- заклинания ---
+  const S = {};
+  S.fire = function () {
+    if (!ok()) return; const t = ac.currentTime;
+    tone(150, 'sine', t, 0.45, 0.55, { to: 38 });
+    tone(70, 'triangle', t, 0.5, 0.35, { to: 30 });
+    noise(t, 0.6, 0.5, { f0: 3500, f1: 180, q: 0.7 });
+    noise(t, 0.1, 0.25, { type: 'highpass', f0: 2500 });
+  };
+  S.fireLaunch = function () {
+    if (!ok() || throttle('fl', 60)) return; const t = ac.currentTime;
+    noise(t, 0.38, 0.14, { type: 'bandpass', f0: 500, f1: 1800, q: 1.1, attack: 0.05 });
+    tone(220, 'sawtooth', t, 0.3, 0.05, { to: 520, lp: 900 });
+  };
+  S.lightning = function () {
+    if (!ok()) return; const t = ac.currentTime;
+    for (let i = 0; i < 5; i++) {
+      const tt = t + i * 0.035 + Math.random() * 0.02;
+      noise(tt, 0.05 + Math.random() * 0.05, 0.38, { type: 'bandpass', f0: 2500 + Math.random() * 3500, q: 0.9, attack: 0.001 });
+    }
+    noise(t, 0.5, 0.3, { f0: 380, f1: 60, q: 1 });
+    tone(60, 'sawtooth', t + 0.02, 0.5, 0.18, { to: 38, lp: 240 });
+  };
+  S.lightJump = function () {
+    if (!ok() || throttle('lj', 40)) return; const t = ac.currentTime;
+    noise(t, 0.05, 0.2, { type: 'bandpass', f0: 3600 + Math.random() * 2000, q: 1.2, attack: 0.001 });
+  };
+  S.ice = function () {
+    if (!ok()) return; const t = ac.currentTime;
+    const base = [1568, 2093, 2637, 3136, 3951];
+    base.forEach((f, i) => {
+      tone(f, 'sine', t + i * 0.035, 0.9 - i * 0.07, 0.11, { detune: (i % 2 ? 1 : -1) * (5 + i * 3) });
+      tone(f * 1.003, 'sine', t + i * 0.035, 0.8, 0.07);
+    });
+    noise(t, 0.3, 0.16, { type: 'highpass', f0: 5000, q: 0.5 });
+  };
+  S.shatter = function () {
+    if (!ok() || throttle('sh', 70)) return; const t = ac.currentTime;
+    for (let i = 0; i < 3; i++) noise(t + i * 0.02, 0.05, 0.2, { type: 'highpass', f0: 4000 + i * 900, attack: 0.001 });
+    tone(2400 + Math.random() * 800, 'sine', t, 0.25, 0.08, { to: 1500 });
+  };
+  S.vortex = function (dur) {
+    if (!ok()) return; const t = ac.currentTime; dur = dur || 2;
+    const o = ac.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(900, t + dur * 0.9);
+    const vib = ac.createOscillator(), vg = ac.createGain();
+    vib.frequency.value = 7; vg.gain.value = 22; vib.connect(vg); vg.connect(o.frequency);
+    const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(1800, t + dur); f.Q.value = 3;
+    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.16, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.1);
+    o.connect(f); f.connect(g); g.connect(master);
+    o.start(t); vib.start(t); o.stop(t + dur + 0.2); vib.stop(t + dur + 0.2);
+    noise(t, dur, 0.1, { type: 'bandpass', f0: 300, f1: 2400, q: 2, attack: dur * 0.5 });
+  };
+  S.beam = function () {
+    if (!ok()) return; const t = ac.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const o = tone(f, 'triangle', t, 1.1, 0.12, { attack: 0.12 });
+      tone(f * 2, 'sine', t + 0.02, 0.9, 0.04, { attack: 0.15 });
+    });
+    noise(t, 0.35, 0.14, { type: 'bandpass', f0: 1200, f1: 5000, q: 0.8, attack: 0.1 });
+  };
+  S.fizzle = function () {
+    if (!ok() || throttle('fz', 80)) return; const t = ac.currentTime;
+    noise(t, 0.22, 0.28, { f0: 700, f1: 120, q: 0.6 });
+    tone(110, 'square', t, 0.18, 0.06, { to: 55, lp: 300 });
+  };
+  S.fail = function () {
+    if (!ok() || throttle('fa', 60)) return; const t = ac.currentTime;
+    noise(t, 0.16, 0.12, { type: 'bandpass', f0: 1800, f1: 600, q: 0.7 });
+  };
+  S.reaction = function (hue) {
+    if (!ok()) return; const t = ac.currentTime;
+    const root = hue || 261.63;
+    [1, 1.25, 1.5, 2, 2.5].forEach((m, i) => {
+      tone(root * m, 'triangle', t + i * 0.012, 1.0, 0.14);
+      tone(root * m * 1.004, 'sawtooth', t + i * 0.012, 0.7, 0.04, { lp: 2400 });
+    });
+    tone(120, 'sine', t, 0.45, 0.6, { to: 34 });
+    noise(t, 0.35, 0.3, { f0: 5000, f1: 200, q: 0.6 });
+  };
+  S.gong = function () {
+    if (!ok()) return; const t = ac.currentTime;
+    [[110, 0.3], [164, 0.2], [233, 0.16], [337, 0.12], [487, 0.08], [711, 0.05]].forEach(([f, v], i) => {
+      tone(f * (1 + i * 0.002), 'sine', t, 2.4 - i * 0.2, v, { attack: 0.008 });
+    });
+    noise(t, 0.2, 0.1, { f0: 1500, f1: 300 });
+  };
+  S.bossDeath = function () {
+    if (!ok()) return; const t = ac.currentTime;
+    tone(80, 'sine', t, 2.0, 0.8, { to: 22 });
+    tone(55, 'sawtooth', t, 1.6, 0.25, { to: 25, lp: 200 });
+    noise(t, 1.6, 0.5, { f0: 1500, f1: 60, q: 0.5 });
+    [392, 523, 659, 784].forEach((f, i) => tone(f, 'triangle', t + 0.5 + i * 0.12, 1.4, 0.07));
+  };
+  S.gameOver = function () {
+    if (!ok()) return; const t = ac.currentTime;
+    [[392, 330, 262], [466, 392, 311], [587, 466, 370]].forEach((ch, i) => {
+      tone(ch[0], 'triangle', t + i * 0.02, 1.8, 0.12, { to: ch[2] * 0.6 });
+      tone(ch[1] * 0.5, 'sawtooth', t + i * 0.02, 1.6, 0.06, { to: ch[2] * 0.3, lp: 700 });
+    });
+    tone(70, 'sine', t, 1.3, 0.45, { to: 28 });
+  };
+  S.towerHit = function () {
+    if (!ok() || throttle('th', 80)) return; const t = ac.currentTime;
+    tone(90, 'sine', t, 0.3, 0.6, { to: 35 });
+    noise(t, 0.3, 0.35, { f0: 1500, f1: 150 });
+  };
+  S.hit = function () {
+    if (!ok() || throttle('hit', 45)) return; const t = ac.currentTime;
+    tone(260 + Math.random() * 120, 'square', t, 0.05, 0.05, { to: 120, lp: 1500 });
+  };
+  S.kill = function () {
+    if (!ok() || throttle('kill', 50)) return; const t = ac.currentTime;
+    tone(420 + Math.random() * 160, 'sine', t, 0.18, 0.09, { to: 90 });
+    noise(t, 0.12, 0.1, { f0: 2400, f1: 300 });
+  };
+  S.gem = function () {
+    if (!ok() || throttle('gem', 55)) return; const t = ac.currentTime;
+    tone(1318 + Math.random() * 300, 'sine', t, 0.16, 0.07, { to: 1900 });
+  };
+  S.shield = function () {
+    if (!ok() || throttle('sd', 90)) return; const t = ac.currentTime;
+    tone(300, 'square', t, 0.12, 0.07, { to: 180, lp: 800 });
+    tone(1600, 'sine', t, 0.1, 0.05);
+  };
+  S.shieldBreak = function () {
+    if (!ok()) return; const t = ac.currentTime;
+    for (let i = 0; i < 6; i++) tone(900 + i * 280, 'sine', t + i * 0.02, 0.5, 0.07, { to: 400 + i * 100 });
+    noise(t, 0.4, 0.25, { f0: 6000, f1: 800 });
+  };
+  S.ui = function () {
+    if (!ok()) return; const t = ac.currentTime;
+    tone(660, 'triangle', t, 0.12, 0.08, { to: 990 });
+  };
+  S.card = function () {
+    if (!ok()) return; const t = ac.currentTime;
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, 'triangle', t + i * 0.05, 0.5, 0.1));
+  };
+  S.newRune = function () {
+    if (!ok()) return; const t = ac.currentTime;
+    [392, 494, 587, 784, 988].forEach((f, i) => tone(f, 'sine', t + i * 0.08, 0.9, 0.12));
+  };
+  S.record = function () {
+    if (!ok()) return; const t = ac.currentTime;
+    [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 'triangle', t + i * 0.09, 0.6, 0.12));
+  };
+  S.shot = function () {
+    if (!ok() || throttle('shot', 120)) return; const t = ac.currentTime;
+    tone(180, 'sawtooth', t, 0.25, 0.08, { to: 420, lp: 800 });
+    noise(t, 0.2, 0.08, { type: 'bandpass', f0: 800, f1: 300, q: 1.2 });
+  };
+  S.golem = function () {
+    if (!ok() || throttle('gl', 250)) return; const t = ac.currentTime;
+    tone(55, 'sine', t, 0.25, 0.28, { to: 32 });
+  };
+
+  return { unlock, setEnabled, suspend, resume, strokeStart, strokeMove, strokeEnd, S, ensure };
+})();
+
+function vibrate(ms) {
+  if (!prefs.sound) return;
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* ничего */ }
+}
+// ============================================================================
+//  ГРАФИКА: спрайты свечения, пулы частиц, осколки, статический фон
+// ============================================================================
+function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+
+// заранее отрисованные спрайты с радиальным градиентом (для 'lighter')
+function makeGlow(size, core, halo, haloA) {
+  const c = mkCanvas(size, size), g = c.getContext('2d'), h = size / 2;
+  const gr = g.createRadialGradient(h, h, 0, h, h, h);
+  gr.addColorStop(0, rgba(core, 1));
+  gr.addColorStop(0.12, rgba(core, 0.92));
+  gr.addColorStop(0.3, rgba(halo, 0.55 * haloA));
+  gr.addColorStop(0.62, rgba(halo, 0.16 * haloA));
+  gr.addColorStop(1, rgba(halo, 0));
+  g.fillStyle = gr; g.fillRect(0, 0, size, size);
+  return c;
+}
+function makeSoft(size, rgb, a0) {
+  const c = mkCanvas(size, size), g = c.getContext('2d'), h = size / 2;
+  const gr = g.createRadialGradient(h, h, 0, h, h, h);
+  gr.addColorStop(0, rgba(rgb, a0)); gr.addColorStop(0.5, rgba(rgb, a0 * 0.45)); gr.addColorStop(1, rgba(rgb, 0));
+  g.fillStyle = gr; g.fillRect(0, 0, size, size);
+  return c;
+}
+const SPR = {};
+(function buildSprites() {
+  const S = 64;
+  SPR.white = makeGlow(S, [255, 255, 255], [255, 255, 255], 0.8);
+  SPR.yellow = makeGlow(S, [255, 244, 190], [255, 209, 102], 1);
+  SPR.orange = makeGlow(S, [255, 190, 100], [255, 122, 26], 1);
+  SPR.red = makeGlow(S, [255, 120, 70], [200, 40, 20], 0.9);
+  SPR.cyan = makeGlow(S, [235, 252, 255], [159, 232, 255], 1);
+  SPR.ice = makeGlow(S, [245, 253, 255], [127, 216, 255], 1);
+  SPR.ice2 = makeGlow(S, [190, 235, 255], [90, 170, 255], 0.9);
+  SPR.purple = makeGlow(S, [225, 205, 255], [138, 43, 226], 1);
+  SPR.violet = makeGlow(S, [230, 215, 255], [179, 136, 255], 1);
+  SPR.beam = makeGlow(S, [255, 255, 240], [255, 243, 176], 1);
+  SPR.grey = makeGlow(S, [200, 200, 215], [120, 120, 150], 0.8);
+  SPR.pink = makeGlow(S, [255, 190, 215], [255, 59, 107], 1);
+  SPR.eye = makeGlow(S, [255, 235, 240], [255, 59, 107], 1);
+  SPR.mana = makeGlow(S, [225, 245, 255], [90, 190, 255], 1);
+  SPR.gold = makeGlow(S, [255, 250, 210], [255, 200, 60], 1);
+  SPR.smoke = makeSoft(S, [48, 30, 74], 0.7);
+  SPR.steam = makeSoft(96, [236, 242, 255], 0.65);
+  SPR.dark = makeSoft(S, [14, 6, 28], 0.9);
+  SPR.fogP = makeSoft(128, [60, 36, 120], 0.55);
+})();
+
+// рампы цвета частиц: спрайт выбирается по возрасту
+const RAMPS = [
+  { add: true, s: [SPR.white, SPR.yellow, SPR.orange, SPR.orange, SPR.red, SPR.red] }, // 0 огонь
+  { add: true, s: [SPR.yellow, SPR.orange, SPR.red] },                   // 1 угли
+  { add: false, s: [SPR.smoke] },                                         // 2 дым
+  { add: true, s: [SPR.white, SPR.cyan, SPR.cyan] },                      // 3 молния
+  { add: true, s: [SPR.white, SPR.ice, SPR.ice2] },                       // 4 лёд
+  { add: true, s: [SPR.white, SPR.violet, SPR.purple] },                  // 5 вихрь/фиолет
+  { add: true, s: [SPR.white, SPR.beam, SPR.gold] },                      // 6 луч
+  { add: true, s: [SPR.grey] },                                           // 7 серые искры
+  { add: true, s: [SPR.red] },                                            // 8 красные искры
+  { add: false, s: [SPR.dark] },                                          // 9 тёмные хлопья
+  { add: true, s: [SPR.pink, SPR.purple] },                               // 10 фиолетово-розовые искры
+  { add: true, s: [SPR.mana] },                                           // 11 мана
+  { add: false, s: [SPR.steam] },                                         // 12 пар
+  { add: true, s: [SPR.gold] },                                           // 13 золото
+  { add: true, s: [SPR.orange, SPR.red] }                                 // 14 тёмный огонь/тлеют
+];
+const R = { FIRE: 0, EMBER: 1, SMOKE: 2, BOLT: 3, ICE: 4, PURPLE: 5, BEAM: 6, GREY: 7, RED: 8, DARK: 9, DEATH: 10, MANA: 11, STEAM: 12, GOLD: 13, COAL: 14 };
+
+// ---------- пул частиц ----------
+const MAXP = 1500;
+const PT = {
+  x: new Float32Array(MAXP), y: new Float32Array(MAXP), vx: new Float32Array(MAXP), vy: new Float32Array(MAXP),
+  life: new Float32Array(MAXP), max: new Float32Array(MAXP), s0: new Float32Array(MAXP), s1: new Float32Array(MAXP),
+  g: new Float32Array(MAXP), drag: new Float32Array(MAXP), a: new Float32Array(MAXP), ramp: new Uint8Array(MAXP),
+  cur: 0, count: 0
+};
+function emit(x, y, vx, vy, life, s0, s1, ramp, g, drag, a) {
+  let i = PT.cur, n = 0;
+  while (PT.life[i] > 0 && n < MAXP) { i = (i + 1) % MAXP; n++; }
+  PT.cur = (i + 1) % MAXP;
+  PT.x[i] = x; PT.y[i] = y; PT.vx[i] = vx; PT.vy[i] = vy; PT.life[i] = life; PT.max[i] = life;
+  PT.s0[i] = s0; PT.s1[i] = s1; PT.ramp[i] = ramp; PT.g[i] = g || 0; PT.drag[i] = drag || 0; PT.a[i] = a == null ? 1 : a;
+}
+function updateParticles(dt) {
+  let n = 0;
+  for (let i = 0; i < MAXP; i++) {
+    if (PT.life[i] <= 0) continue;
+    PT.life[i] -= dt;
+    if (PT.life[i] <= 0) continue;
+    n++;
+    const dm = Math.max(0, 1 - PT.drag[i] * dt);
+    PT.vx[i] *= dm; PT.vy[i] = PT.vy[i] * dm + PT.g[i] * dt;
+    PT.x[i] += PT.vx[i] * dt; PT.y[i] += PT.vy[i] * dt;
+  }
+  PT.count = n;
+}
+function drawParticles(pass) {   // pass: true — additive, false — обычные
+  for (let i = 0; i < MAXP; i++) {
+    const life = PT.life[i];
+    if (life <= 0) continue;
+    const rp = RAMPS[PT.ramp[i]];
+    if (rp.add !== pass) continue;
+    const t = 1 - life / PT.max[i];
+    const s = PT.s0[i] + (PT.s1[i] - PT.s0[i]) * t;
+    const al = PT.a[i] * (t < 0.12 ? t / 0.12 : 1) * (1 - t * t);
+    if (al < 0.02 || s < 0.3) continue;
+    const spr = rp.s[Math.min(rp.s.length - 1, (t * rp.s.length) | 0)];
+    ctx.globalAlpha = al > 1 ? 1 : al;
+    ctx.drawImage(spr, PT.x[i] - s / 2, PT.y[i] - s / 2, s, s);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- осколки (треугольники с вращением и гравитацией) ----------
+const MAXS = 200;
+const SH = { x: new Float32Array(MAXS), y: new Float32Array(MAXS), vx: new Float32Array(MAXS), vy: new Float32Array(MAXS),
+  rot: new Float32Array(MAXS), vr: new Float32Array(MAXS), size: new Float32Array(MAXS), life: new Float32Array(MAXS),
+  max: new Float32Array(MAXS), kind: new Uint8Array(MAXS), cur: 0 };
+function emitShard(x, y, vx, vy, size, life, kind) {
+  let i = SH.cur, n = 0;
+  while (SH.life[i] > 0 && n < MAXS) { i = (i + 1) % MAXS; n++; }
+  SH.cur = (i + 1) % MAXS;
+  SH.x[i] = x; SH.y[i] = y; SH.vx[i] = vx; SH.vy[i] = vy; SH.rot[i] = rnd(0, TAU); SH.vr[i] = rnd(-12, 12);
+  SH.size[i] = size; SH.life[i] = life; SH.max[i] = life; SH.kind[i] = kind;
+}
+function updateShards(dt) {
+  for (let i = 0; i < MAXS; i++) {
+    if (SH.life[i] <= 0) continue;
+    SH.life[i] -= dt;
+    SH.vy[i] += 520 * dt; SH.vx[i] *= (1 - 0.6 * dt);
+    SH.x[i] += SH.vx[i] * dt; SH.y[i] += SH.vy[i] * dt; SH.rot[i] += SH.vr[i] * dt;
+  }
+}
+function drawShards() {
+  for (let i = 0; i < MAXS; i++) {
+    const life = SH.life[i];
+    if (life <= 0) continue;
+    const t = life / SH.max[i], s = SH.size[i], r = SH.rot[i];
+    const x = SH.x[i], y = SH.y[i];
+    ctx.globalAlpha = Math.min(1, t * 2.2);
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(r) * s, y + Math.sin(r) * s);
+    ctx.lineTo(x + Math.cos(r + 2.3) * s * 0.7, y + Math.sin(r + 2.3) * s * 0.7);
+    ctx.lineTo(x + Math.cos(r + 4.1) * s * 0.55, y + Math.sin(r + 4.1) * s * 0.55);
+    ctx.closePath();
+    if (SH.kind[i] === 0) { ctx.fillStyle = 'rgba(190,235,255,0.85)'; ctx.fill(); ctx.strokeStyle = 'rgba(240,252,255,0.95)'; ctx.lineWidth = 0.8; ctx.stroke(); }
+    else if (SH.kind[i] === 1) { ctx.fillStyle = '#120a1f'; ctx.fill(); ctx.strokeStyle = 'rgba(138,43,226,0.8)'; ctx.lineWidth = 0.8; ctx.stroke(); }
+    else { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- всплывающие тексты ----------
+const MAXTX = 56;
+const TX = [];
+for (let i = 0; i < MAXTX; i++) TX.push({ on: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, s: '', col: '#fff', size: 14, kind: 0, col2: '#fff' });
+function addText(x, y, s, col, size, kind, life, vy, col2) {
+  let t = null;
+  for (let i = 0; i < MAXTX; i++) if (!TX[i].on) { t = TX[i]; break; }
+  if (!t) t = TX[0];
+  t.on = true; t.x = x; t.y = y; t.vx = 0; t.vy = vy == null ? -38 : vy; t.life = life || 0.9; t.max = t.life; t.s = s; t.col = col || '#fff';
+  t.col2 = col2 || t.col; t.size = size || 14; t.kind = kind || 0;
+  return t;
+}
+function updateTexts(dt) {
+  for (let i = 0; i < MAXTX; i++) {
+    const t = TX[i]; if (!t.on) continue;
+    t.life -= dt; if (t.life <= 0) { t.on = false; continue; }
+    t.x += t.vx * dt; t.y += t.vy * dt; if (t.kind === 0) t.vy *= (1 - 1.6 * dt);
+  }
+}
+function drawTexts() {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  for (let i = 0; i < MAXTX; i++) {
+    const t = TX[i]; if (!t.on) continue;
+    const age = 1 - t.life / t.max;
+    let sc = 1, al = 1;
+    if (t.kind === 1) {            // реакция: «пружина»
+      sc = age < 0.22 ? easeOutBack(age / 0.22) * 1.0 : 1 + Math.sin(age * 9) * 0.015;
+      al = age > 0.75 ? (1 - age) / 0.25 : 1;
+    } else { sc = age < 0.12 ? 0.6 + 0.4 * (age / 0.12) : 1; al = age > 0.55 ? (1 - age) / 0.45 : 1; }
+    ctx.save();
+    ctx.translate(t.x, t.y); ctx.scale(sc, sc);
+    ctx.globalAlpha = clamp(al, 0, 1);
+    ctx.font = '800 ' + t.size + 'px ' + FONT;
+    if (t.kind === 1) {
+      ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(20,6,40,0.9)'; ctx.strokeText(t.s, 0, 0);
+      const gr = ctx.createLinearGradient(0, -t.size / 2, 0, t.size / 2);
+      gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, t.col);
+      ctx.fillStyle = gr; ctx.fillText(t.s, 0, 0);
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = clamp(al, 0, 1) * 0.5;
+      ctx.lineWidth = 2; ctx.strokeStyle = t.col; ctx.strokeText(t.s, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+    } else {
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,4,24,0.85)'; ctx.strokeText(t.s, 0, 0);
+      ctx.fillStyle = t.col; ctx.fillText(t.s, 0, 0);
+    }
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- статический фон (пересобирается при resize) ----------
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const BG = { sky: null, far: null, mid: null, ground: null, vign: null, stars: [], dust: [], scale: 1, glyphs: [] };
+
+function ridge(rng, w, base, amp, rough, step) {   // ломаная линия горизонта (midpoint displacement)
+  const n = Math.ceil(w / step) + 2;
+  let pts = [0, 0];
+  let d = amp;
+  const size = 1 << Math.ceil(Math.log2(n));
+  const arr = new Float32Array(size + 1);
+  arr[0] = rng() * amp - amp / 2; arr[size] = rng() * amp - amp / 2;
+  for (let seg = size; seg > 1; seg >>= 1) {
+    for (let i = 0; i < size; i += seg) arr[i + seg / 2] = (arr[i] + arr[i + seg]) / 2 + (rng() - 0.5) * d;
+    d *= rough;
+  }
+  const out = [];
+  for (let i = 0; i < n; i++) out.push([i * step, base + arr[Math.min(i, size)]]);
+  return out;
+}
+
+function rebuildStatic() {
+  const sc = Math.min(Math.max(Q.res, 0.6) * Math.min(window.devicePixelRatio || 1, 1.5), 1.5);
+  BG.scale = sc;
+  const cw = L.cw, ch = L.ch, areaH = L.panelTop;
+  const pad = 24;                              // запас по краям под параллакс
+  const W = cw + pad * 2;
+  const rng = mulberry32(777);
+
+  // --- небо + туманность + луна ---
+  const sky = mkCanvas(cw * sc, ch * sc), g = sky.getContext('2d');
+  g.scale(sc, sc);
+  let gr = g.createLinearGradient(0, 0, 0, ch);
+  gr.addColorStop(0, PAL.night0); gr.addColorStop(0.55, '#110a2a'); gr.addColorStop(0.86, PAL.night1); gr.addColorStop(1, '#241553');
+  g.fillStyle = gr; g.fillRect(0, 0, cw, ch);
+  g.globalCompositeOperation = 'lighter';
+  const neb = [
+    [0.22, 0.22, 0.55, [90, 44, 190], 0.2], [0.78, 0.38, 0.5, [40, 90, 170], 0.13], [0.5, 0.58, 0.7, [138, 43, 226], 0.14],
+    [0.12, 0.64, 0.45, [160, 40, 120], 0.1], [0.9, 0.12, 0.4, [60, 40, 170], 0.14], [0.45, 0.1, 0.5, [70, 70, 200], 0.08]
+  ];
+  for (const [fx, fy, fr, col, a] of neb) {
+    const x = fx * cw, y = fy * areaH, r = fr * Math.max(cw, areaH) * 0.7;
+    const rg = g.createRadialGradient(x, y, 0, x, y, r);
+    rg.addColorStop(0, rgba(col, a)); rg.addColorStop(0.5, rgba(col, a * 0.4)); rg.addColorStop(1, rgba(col, 0));
+    g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // тонкие полосы-облака
+  for (let i = 0; i < 7; i++) {
+    const x = rng() * cw, y = (0.15 + rng() * 0.55) * areaH, rx = (0.25 + rng() * 0.35) * cw, ry = rx * (0.06 + rng() * 0.05);
+    g.save(); g.translate(x, y); g.rotate((rng() - 0.5) * 0.5); g.scale(1, ry / rx);
+    const rg = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+    rg.addColorStop(0, 'rgba(120,80,220,0.10)'); rg.addColorStop(1, 'rgba(120,80,220,0)');
+    g.fillStyle = rg; g.fillRect(-rx, -rx, rx * 2, rx * 2); g.restore();
+  }
+  // луна с ореолом
+  const mr = Math.min(36, cw * 0.095), mx = cw * 0.76, my = areaH * 0.14 + L.safeT * 0.5;
+  let mg = g.createRadialGradient(mx, my, mr * 0.6, mx, my, mr * 5.5);
+  mg.addColorStop(0, 'rgba(190,175,255,0.38)'); mg.addColorStop(0.35, 'rgba(120,95,220,0.14)'); mg.addColorStop(1, 'rgba(120,95,220,0)');
+  g.fillStyle = mg; g.fillRect(mx - mr * 6, my - mr * 6, mr * 12, mr * 12);
+  g.globalCompositeOperation = 'source-over';
+  mg = g.createRadialGradient(mx - mr * 0.3, my - mr * 0.3, mr * 0.1, mx, my, mr);
+  mg.addColorStop(0, '#fbf8ff'); mg.addColorStop(0.7, '#d9d0f5'); mg.addColorStop(1, '#b3a7dc');
+  g.fillStyle = mg; g.beginPath(); g.arc(mx, my, mr, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(110,98,170,0.28)';
+  for (const [dx, dy, rr] of [[-0.35, -0.2, 0.22], [0.25, 0.1, 0.3], [-0.1, 0.45, 0.16], [0.4, -0.4, 0.12], [-0.5, 0.2, 0.1]]) {
+    g.beginPath(); g.arc(mx + dx * mr, my + dy * mr, rr * mr, 0, TAU); g.fill();
+  }
+  g.fillStyle = 'rgba(30,18,70,0.35)';          // лёгкая тень серпа
+  g.beginPath(); g.arc(mx + mr * 0.42, my + mr * 0.2, mr * 0.92, 0, TAU); g.fill();
+  BG.sky = sky;
+
+  // --- дальние и средние горы с шпилями (слои параллакса) ---
+  function mountains(base, amp, rough, col, spires, fogA, seed) {
+    const c = mkCanvas(W * sc, ch * sc), q = c.getContext('2d');
+    q.scale(sc, sc);
+    const r2 = mulberry32(seed);
+    const pts = ridge(r2, W, base, amp, rough, 9);
+    q.beginPath(); q.moveTo(0, ch);
+    for (const p of pts) q.lineTo(p[0], p[1]);
+    q.lineTo(W, ch); q.closePath();
+    const fg = q.createLinearGradient(0, base - amp, 0, base + amp * 2.2);
+    fg.addColorStop(0, col[0]); fg.addColorStop(1, col[1]);
+    q.fillStyle = fg; q.fill();
+    // кромка лунного света
+    q.beginPath(); for (let i = 0; i < pts.length; i++) { if (i) q.lineTo(pts[i][0], pts[i][1]); else q.moveTo(pts[i][0], pts[i][1]); }
+    q.strokeStyle = 'rgba(150,120,255,0.20)'; q.lineWidth = 1; q.stroke();
+    // шпили / руины
+    for (let i = 0; i < spires; i++) {
+      const px = (0.1 + r2() * 0.8) * W, idx = Math.min(pts.length - 1, Math.floor(px / 9));
+      const by = pts[idx][1] + 2, h = 26 + r2() * 38, w = 5 + r2() * 5;
+      q.fillStyle = col[1];
+      q.beginPath(); q.moveTo(px - w, by); q.lineTo(px - w * 0.7, by - h * 0.7); q.lineTo(px, by - h); q.lineTo(px + w * 0.7, by - h * 0.7); q.lineTo(px + w, by); q.closePath(); q.fill();
+      q.strokeStyle = 'rgba(150,120,255,0.2)'; q.stroke();
+      if (r2() < 0.8) { q.fillStyle = 'rgba(255,200,120,0.75)'; q.fillRect(px - 1, by - h * 0.45, 2, 3.2); }
+    }
+    // туман у подножия
+    const fog = q.createLinearGradient(0, base - amp * 0.2, 0, base + amp * 2.4);
+    fog.addColorStop(0, 'rgba(43,29,92,0)'); fog.addColorStop(1, 'rgba(43,29,92,' + fogA + ')');
+    q.fillStyle = fog; q.fillRect(0, base - amp * 0.2, W, ch);
+    return c;
+  }
+  BG.far = mountains(areaH * 0.72, areaH * 0.08, 0.52, ['#1e1247', '#150c36'], 5, 0.45, 101);
+  BG.mid = mountains(areaH * 0.82, areaH * 0.06, 0.5, ['#120a2c', '#0b061d'], 4, 0.55, 202);
+
+  // --- звёзды ---
+  BG.stars.length = 0;
+  for (let i = 0; i < 130; i++) {
+    BG.stars.push({ x: rng() * cw, y: rng() * areaH * 0.78, d: 0.2 + rng() * 0.8, s: 0.6 + rng() * 1.5 * (rng() < 0.12 ? 1.8 : 1),
+      ph: rng() * TAU, sp: 0.6 + rng() * 2.4, big: rng() < 0.1 });
+  }
+  // светлячки/руны-пылинки
+  BG.dust.length = 0;
+  for (let i = 0; i < 30; i++) {
+    BG.dust.push({ x: rng() * WORLD_W, y: rng() * L.H, vx: (rng() - 0.5) * 6, vy: -3 - rng() * 7, ph: rng() * TAU, glyph: rng() < 0.3 ? ((rng() * 4) | 0) : -1, s: 1.5 + rng() * 2.5 });
+  }
+
+  // --- виньетка ---
+  const vg = mkCanvas(cw * 0.5, ch * 0.5), v = vg.getContext('2d');
+  const vr = v.createRadialGradient(cw * 0.25, ch * 0.25, Math.min(cw, ch) * 0.18, cw * 0.25, ch * 0.25, Math.hypot(cw, ch) * 0.3);
+  vr.addColorStop(0, 'rgba(7,5,18,0)'); vr.addColorStop(1, 'rgba(7,5,18,0.62)');
+  v.fillStyle = vr; v.fillRect(0, 0, cw, ch);
+  BG.vign = vg;
+
+  // --- земля и башня (в мировых координатах) ---
+  const k = L.k;
+  const gy0 = L.H * 0.80;
+  const gc = mkCanvas(WORLD_W * k, (L.H - gy0) * k), q = gc.getContext('2d');
+  q.scale(k, k); q.translate(0, -gy0);
+  const rg2 = mulberry32(55);
+  // холм
+  q.beginPath(); q.moveTo(0, L.H);
+  const gp = ridge(rg2, WORLD_W, GROUND, 14, 0.5, 6);
+  for (const p of gp) q.lineTo(p[0], clamp(p[1], GROUND - 9, GROUND + 9));
+  q.lineTo(WORLD_W, L.H); q.closePath();
+  let fgg = q.createLinearGradient(0, GROUND - 12, 0, L.H);
+  fgg.addColorStop(0, '#150b33'); fgg.addColorStop(0.25, '#0b0622'); fgg.addColorStop(1, '#05030f');
+  q.fillStyle = fgg; q.fill();
+  q.strokeStyle = 'rgba(160,120,255,0.35)'; q.lineWidth = 1.2; q.beginPath();
+  gp.forEach((p, i) => { const y = clamp(p[1], GROUND - 9, GROUND + 9); if (i) q.lineTo(p[0], y); else q.moveTo(p[0], y); }); q.stroke();
+  // камни/травинки
+  for (let i = 0; i < 24; i++) {
+    const x = rg2() * WORLD_W, y = GROUND + 2 + rg2() * 14, s = 2 + rg2() * 5;
+    q.fillStyle = 'rgba(40,24,86,0.7)'; q.beginPath(); q.ellipse(x, y, s * 1.3, s * 0.6, 0, 0, TAU); q.fill();
+  }
+  // башня
+  const bx = CX, bw0 = 54, bw1 = 38;
+  q.beginPath();
+  q.moveTo(bx - bw0, GROUND + 6); q.lineTo(bx - bw1, TOWER_TOP); q.lineTo(bx + bw1, TOWER_TOP); q.lineTo(bx + bw0, GROUND + 6); q.closePath();
+  const tg = q.createLinearGradient(bx - bw0, 0, bx + bw0, 0);
+  tg.addColorStop(0, '#0d0724'); tg.addColorStop(0.45, '#241552'); tg.addColorStop(1, '#0a0620');
+  q.fillStyle = tg; q.fill();
+  q.strokeStyle = 'rgba(179,136,255,0.35)'; q.lineWidth = 1; q.stroke();
+  // кладка
+  q.strokeStyle = 'rgba(8,4,20,0.7)'; q.lineWidth = 0.8;
+  for (let y = TOWER_TOP + 8; y < GROUND; y += 9) {
+    const t = (y - TOWER_TOP) / (GROUND + 6 - TOWER_TOP), hw = bw1 + (bw0 - bw1) * t;
+    q.beginPath(); q.moveTo(bx - hw, y); q.lineTo(bx + hw, y); q.stroke();
+    const off = ((y / 9) | 0) % 2 ? 7 : 0;
+    for (let x = bx - hw + off + 5; x < bx + hw - 3; x += 14) { q.beginPath(); q.moveTo(x, y); q.lineTo(x, y + 9); q.stroke(); }
+  }
+  // площадка с зубцами
+  q.fillStyle = '#1b1040';
+  q.fillRect(bx - 46, TOWER_TOP - 5, 92, 7);
+  q.strokeStyle = 'rgba(179,136,255,0.5)'; q.lineWidth = 1; q.strokeRect(bx - 46, TOWER_TOP - 5, 92, 7);
+  q.fillStyle = '#150a34';
+  for (let i = -3; i <= 3; i++) { q.fillRect(bx + i * 13 - 4, TOWER_TOP - 12, 8, 8); q.strokeRect(bx + i * 13 - 4, TOWER_TOP - 12, 8, 8); }
+  // шпиль-опора за магом
+  q.beginPath(); q.moveTo(bx - 4, TOWER_TOP - 10); q.lineTo(bx, TOWER_TOP - 52); q.lineTo(bx + 4, TOWER_TOP - 10); q.closePath();
+  q.fillStyle = '#1a0f3d'; q.fill(); q.strokeStyle = 'rgba(179,136,255,0.45)'; q.stroke();
+  BG.ground = gc; BG.groundY = gy0;
+}
+
+// ---------- стандартная отрисовка свечения ----------
+function glow(spr, x, y, s, a) {
+  if (a <= 0.01) return;
+  ctx.globalAlpha = a > 1 ? 1 : a;
+  ctx.drawImage(spr, x - s / 2, y - s / 2, s, s);
+}
+// ============================================================================
+//  МИР: враги, волны, заклинания, реакции, очки
+// ============================================================================
+const ED = {
+  spark:  { hp: 20,  speed: 55, r: 12, dmg: 8,  name: 'Искра тьмы' },
+  swarm:  { hp: 8,   speed: 70, r: 7,  dmg: 3,  name: 'Рой' },
+  golem:  { hp: 140, speed: 22, r: 30, dmg: 25, name: 'Глыба' },
+  weaver: { hp: 50,  speed: 35, r: 18, dmg: 0,  name: 'Ткач' },
+  boss:   { hp: 600, speed: 15, r: 56, dmg: 40, name: 'Пожиратель' }
+};
+const ELEM_RGB = { fire: [255, 140, 40], lightning: [159, 232, 255], ice: [127, 216, 255], vortex: [179, 136, 255], beam: [255, 243, 176] };
+const ELEM_TXT = { fire: '#ffb35a', lightning: '#bff3ff', ice: '#d6f4ff', vortex: '#d4bcff', beam: '#fff6c4' };
+const REACT = {
+  steam:     { name: 'ПАРОВОЙ ВЗРЫВ!',  col: '#e8fbff', root: 392 },
+  tornado:   { name: 'ОГНЕННЫЙ СМЕРЧ!', col: '#ff9a3a', root: 330 },
+  conductor: { name: 'ПРОВОДНИК!',      col: '#9fe8ff', root: 440 },
+  storm:     { name: 'БУРЯ!',           col: '#c9a8ff', root: 294 },
+  prism:     { name: 'ПРИЗМА!',         col: '#fff3b0', root: 523 }
+};
+const BLESSINGS = [
+  { id: 'fire',   title: 'Пламя ярости',   desc: '+25% урона огня',          col: '#ff9a3a', icon: 'M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-10z' },
+  { id: 'jumps',  title: 'Цепная молния',  desc: '+2 прыжка молнии',         col: '#9fe8ff', icon: 'M13 2L5 13h6l-1 9 8-12h-6z' },
+  { id: 'freeze', title: 'Вечная мерзлота', desc: '+1,5 с заморозки',        col: '#7fd8ff', icon: 'M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2' },
+  { id: 'vortex', title: 'Глаз бури',      desc: '+40% радиуса вихря',       col: '#b388ff', icon: 'M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 7a5 5 0 0 1 5 5M12 3a9 9 0 0 1 9 9M12 17a5 5 0 0 1-5-5M12 21a9 9 0 0 1-9-9' },
+  { id: 'regen',  title: 'Родник маны',    desc: '+30% регенерации маны',    col: '#5ac0ff', icon: 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z' },
+  { id: 'heal',   title: 'Свет башни',     desc: '+30 HP башни (лечение)',   col: '#ff6b8f', icon: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z' },
+  { id: 'beam',   title: 'Широкий луч',    desc: 'Луч шире на 50%',          col: '#fff3b0', icon: 'M7 3h10l-2 18H9zM12 3v18' },
+  { id: 'cost',   title: 'Экономия рун',   desc: '−15% стоимости всех рун',  col: '#a3ffcb', icon: 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z' }
+];
+
+// ---------- состояние ----------
+const G = {};
+function newBless() { return { fireDmg: 1, jumps: 0, freeze: 0, vortexR: 1, regen: 1, beamW: 1, costMul: 1 }; }
+function resetGame(demo) {
+  G.screen = demo ? 'menu' : 'play'; G.phase = demo ? 'demo' : 'intro'; G.demo = !!demo;
+  G.wave = 0; G.score = 0; G.kills = 0; G.towerHp = 100; G.mana = 100; G.time = 0; G.nextId = 1;
+  G.enemies = []; G.shots = []; G.gems = []; G.fx = []; G.groups = [];
+  G.queue = []; G.spawnT = 0; G.spawned = 0; G.introT = 0; G.clearT = 0; G.waveT = 0;
+  G.combo = 0; G.mult = 1; G.lastKill = -99; G.comboShow = 0;
+  G.bless = newBless(); G.blessN = 0;
+  G.stats = { reactions: {}, reactScore: {}, bestReaction: '', best: 0 };
+  G.lastReaction = null; G.reactTotal = 0;
+  G.castedOnce = false; G.casts = 0;
+  G.hitStop = 0; G.slowT = 0; G.slowScale = 1; G.deathScale = 1;
+  G.shake = 0; G.flashW = 0; G.tintA = 0; G.tint = [255, 255, 255]; G.chroma = 0; G.hurt = 0; G.manaFlash = 0; G.castPulse = 0; G.crystalPulse = 0;
+  G.banner = null; G.hint = null; G.bossCount = 0; G.bossSeen = 0;
+  G.tutGate = false; G.ghost = null; G.shotTimer = 0;
+  G.over = { t: 0, newRec: false, shown: false };
+  G.holdWave = false; G.offer = []; G.towerCrack = 0; G.golemT = 0; G.deathT = 0;
+  for (let i = 0; i < MAXTX; i++) TX[i].on = false;
+  PT.life.fill(0); SH.life.fill(0);
+}
+let curReact = '';
+
+function unlockedRunes() { return RUNES.filter(isUnlocked); }
+function isUnlocked(n) { return G.demo || G.wave >= RUNE[n].unlock; }
+function runeCost(n) { return Math.round(RUNE[n].cost * G.bless.costMul); }
+
+// ---------- враги ----------
+function spawnEnemy(type, x, y, o) {
+  o = o || {};
+  const d = ED[type], w = Math.max(1, G.wave);
+  const hpMul = type === 'boss' ? 1 : 1 + 0.12 * (w - 1);
+  const spMul = 1 + 0.04 * (w - 1);
+  let hp = d.hp * hpMul;
+  if (type === 'boss') { hp = 600 + 150 * G.bossCount; G.bossCount++; }
+  const e = {
+    id: G.nextId++, type, x, y, kx: 0, ky: 0, r: d.r, hp, maxHp: hp, speed: d.speed * spMul * (o.speedMul || 1), dmg: d.dmg,
+    age: 0, seed: rnd(0, TAU), burn: 0, burnAcc: 0, frozen: 0, frozenMax: 0, vort: 0, vAcc: 0, flash: 0, dead: false, dotAcc: 0, dotT: 0,
+    group: o.group || null, ro: rnd(6, 24), hold: !!o.hold, tut: !!o.tut, shield: false, shieldElem: null, shieldT: 0, shieldDown: 0,
+    fireT: rnd(1.2, 2.4), summonT: 3, anchorX: x, stepT: rnd(0, 0.9), frost: 0, thaw: 0, spin: rnd(-1, 1)
+  };
+  if (type === 'weaver') { e.anchorX = clamp(x, 80, 320); }
+  if (type === 'boss') { e.shield = true; e.shieldElem = bossElem(null); e.shieldT = 0; }
+  G.enemies.push(e);
+  return e;
+}
+function bossElem(prev) {
+  const pool = unlockedRunes().filter(n => n !== prev);
+  return pool.length ? pick(pool) : 'fire';
+}
+function spawnPos(type) {
+  const r = Math.random();
+  if (type === 'weaver' || r < 0.58) return { x: rnd(40, 360), y: -34 };
+  if (r < 0.79) return { x: -30, y: rnd(0.03, 0.4) * L.H };
+  return { x: WORLD_W + 30, y: rnd(0.03, 0.4) * L.H };
+}
+function spawnSwarm() {
+  const p = spawnPos('swarm');
+  const g = { x: p.x, y: p.y, n: 6, speed: ED.swarm.speed * (1 + 0.04 * (Math.max(1, G.wave) - 1)) };
+  G.groups.push(g);
+  for (let i = 0; i < 6; i++) spawnEnemy('swarm', p.x + rnd(-14, 14), p.y + rnd(-14, 14), { group: g });
+}
+
+// ---------- волны ----------
+function buildQueue(n) {
+  const q = [];
+  let budget = 4 + 2 * n;
+  const boss = n % 5 === 0;
+  if (boss) budget = Math.ceil(budget * 0.6);
+  const list = [];
+  if (n === 2) { list.push('swarm'); budget -= 2; }
+  if (n === 3) { list.push('golem'); budget -= 1; }
+  if (n === 5) { list.push('weaver'); budget -= 1; }
+  let golems = n === 3 ? 1 : 0, weavers = n === 5 ? 1 : 0, guard = 0;
+  while (budget > 0 && guard++ < 300) {
+    const opts = [['spark', 1.0, 1]];
+    if (n >= 2 && budget >= 2) opts.push(['swarm', 0.32, 2]);
+    if (n >= 3 && golems < 1 + Math.floor(n / 3)) opts.push(['golem', 0.14, 1]);
+    if (n >= 5 && weavers < 1 + Math.floor((n - 3) / 3)) opts.push(['weaver', 0.16, 1]);
+    let sum = 0; for (const o of opts) sum += o[1];
+    let r = Math.random() * sum, ch = opts[0];
+    for (const o of opts) { r -= o[1]; if (r <= 0) { ch = o; break; } }
+    list.push(ch[0]); budget -= ch[2];
+    if (ch[0] === 'golem') golems++; if (ch[0] === 'weaver') weavers++;
+  }
+  // перемешиваем, но «новичок» волны появляется не первым
+  for (let i = list.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = list[i]; list[i] = list[j]; list[j] = t; }
+  const gap = n === 1 ? 4.6 : clamp(3.5 - 0.2 * n, 1.05, 3.5);
+  let t = n === 1 ? 1.0 : 1.2;
+  if (boss) q.push({ type: 'boss', t: 1.5 });
+  for (const type of list) {
+    q.push({ type, t });
+    t += gap * rnd(0.72, 1.3) * (type === 'swarm' ? 1.35 : 1);
+  }
+  q.sort((a, b) => a.t - b.t);
+  return q;
+}
+
+function queueWeight(q) { let w = 0; for (const it of q) w += it.type === 'swarm' ? 6 : 1; return w; }
+function waveLeft() { return queueWeight(G.queue) + G.enemies.length; }
+function beginWave(n) {
+  G.wave = n;
+  G.queue = buildQueue(n); G.spawnT = 0; G.spawned = 0; G.waveT = 0; G.waveTotal = queueWeight(G.queue);
+  G.tutGate = (n === 1 && !prefs.tutDone && !G.demo);
+  // новая руна открывается с этой волны
+  const nr = RUNES.find(r => RUNE[r].unlock === n && n > 1);
+  if (nr && !G.demo) { openNewRune(nr); return; }
+  startIntro();
+}
+function startIntro() {
+  G.screen = 'play'; G.phase = 'intro'; G.introT = 3.0;
+  let sub = '';
+  if (G.wave % 5 === 0) sub = 'Приближается Пожиратель!';
+  else if (G.wave === 1) sub = 'Продержись как можно дольше';
+  else if (G.wave === 2) sub = 'Новая угроза: рой';
+  else if (G.wave === 3) sub = 'Новая угроза: глыба';
+  else if (G.wave === 5) sub = 'Новая угроза: ткач';
+  G.banner = { text: 'Волна ' + G.wave, sub, t: 0, dur: 3.0, boss: G.wave % 5 === 0 };
+  Snd.S.gong();
+  if (G.wave === 1 && G.tutGate) G.hint = { text: 'Нарисуй руну поверх врага', t: 0, dur: 9999, tut: true };
+}
+function startCombat() {
+  G.phase = 'combat';
+  if (G.wave === 4 && !G.demo) G.hint = { text: 'Заморозь, а потом подожги!', t: 0, dur: 9, sub: 'Лёд «—», затем огонь «^» = паровой взрыв' };
+}
+function waveCleared() {
+  G.phase = 'clear'; G.clearT = 1.5;
+  G.banner = { text: 'Волна ' + G.wave + ' пройдена', sub: '', t: 0, dur: 1.5, clear: true };
+  const best = prefs.best;
+  if (G.wave > best.wave) { best.wave = G.wave; store.set('best', best); }
+}
+function pickOffer() {
+  const idx = BLESSINGS.map((b, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
+  return idx.slice(0, 3);
+}
+function applyBlessing(id) {
+  const b = G.bless;
+  switch (id) {
+    case 'fire': b.fireDmg += 0.25; break;
+    case 'jumps': b.jumps += 2; break;
+    case 'freeze': b.freeze += 1.5; break;
+    case 'vortex': b.vortexR += 0.4; break;
+    case 'regen': b.regen += 0.3; break;
+    case 'heal': G.towerHp = Math.min(100, G.towerHp + 30); break;
+    case 'beam': b.beamW += 0.5; break;
+    case 'cost': b.costMul = Math.max(0.4, b.costMul * 0.85); break;
+  }
+  G.blessN++;
+}
+
+// ---------- начисление очков, комбо ----------
+function addScore(dealt, react) {
+  if (G.demo) return;
+  const pts = dealt * G.mult * (react ? 2 : 1);
+  G.score += pts;
+  if (react && curReact) {
+    G.stats.reactScore[curReact] = (G.stats.reactScore[curReact] || 0) + pts;
+    if (G.stats.reactScore[curReact] > G.stats.best) { G.stats.best = G.stats.reactScore[curReact]; G.stats.bestReaction = curReact; }
+  }
+}
+
+// ---------- урон ----------
+function hit(e, base, elem, o) {
+  o = o || NOOPT;
+  if (e.dead) return 0;
+  let a = base;
+  if (e.type === 'golem') { if (elem === 'fire') a *= 0.5; else if (elem === 'lightning') a *= 1.5; }
+  if (e.shield) {
+    if (elem === e.shieldElem && (!o.dot || o.dotBreaks)) breakShield(e);
+    else { if (!o.dot) shieldBlock(e, elem); return 0; }
+  }
+  if (!o.dot && !o.noThaw && e.frozen > 0 && elem !== 'ice') {
+    a *= (o.frozenMul || 2);
+    shatter(e);
+  }
+  const dealt = Math.min(a, e.hp);
+  e.hp -= a;
+  addScore(dealt, o.react);
+  if (!o.dot) {
+    e.flash = 1;
+    const sx = o.sx == null ? e.x : o.sx, sy = o.sy == null ? e.y - 30 : o.sy;
+    let dx = e.x - sx, dy = e.y - sy; const d = hyp(dx, dy) || 1; dx /= d; dy /= d;
+    const mass = e.type === 'golem' ? 0.25 : e.type === 'boss' ? 0.04 : e.type === 'swarm' ? 1.4 : 1;
+    const imp = Math.min(130, a * 2.4) * mass * (o.kb == null ? 1 : o.kb);
+    e.kx += dx * imp; e.ky += dy * imp;
+    const sz = 13 + Math.min(11, a / 7) + (o.react ? 5 : 0);
+    addText(e.x + rnd(-8, 8), e.y - e.r - 6, String(Math.max(1, Math.round(a))), o.react ? '#fff6c4' : (ELEM_TXT[elem] || '#fff'), sz, 0, 0.85, -48);
+    Snd.S.hit();
+  } else {
+    e.dotAcc += a;
+    if (e.dotAcc >= 6 && e.dotT <= 0) {
+      addText(e.x + rnd(-6, 6), e.y - e.r - 4, String(Math.round(e.dotAcc)), ELEM_TXT[elem] || '#fff', 12, 0, 0.7, -34);
+      e.dotAcc = 0; e.dotT = 0.6;
+    }
+  }
+  if (e.hp <= 0) kill(e, o.react);
+  return dealt;
+}
+const NOOPT = {};
+
+function kill(e, react) {
+  if (e.dead) return;
+  e.dead = true;
+  if (e.group) e.group.n--;
+  const x = e.x, y = e.y, r = e.r;
+  if (!G.demo) {
+    G.kills++;
+    if (G.time - G.lastKill < 1.5) G.combo++; else G.combo = 1;
+    G.lastKill = G.time; G.comboShow = 1.5;
+    G.mult = Math.min(5, 1 + Math.floor(G.combo / 2));
+  }
+  // тёмные частицы + фиолетовые искры
+  const nd = pc(e.type === 'boss' ? 40 : e.type === 'golem' ? 22 : 9);
+  for (let i = 0; i < nd; i++) { const a = rnd(0, TAU), s = rnd(20, 90) * (r / 12 + 0.4); emit(x + Math.cos(a) * r * 0.4, y + Math.sin(a) * r * 0.4, Math.cos(a) * s, Math.sin(a) * s - 20, rnd(0.5, 1.0), r * 0.7, r * 1.8, R.DARK, 30, 1.5, 0.9); }
+  const ns = pc(e.type === 'boss' ? 90 : e.type === 'golem' ? 40 : 18);
+  for (let i = 0; i < ns; i++) { const a = rnd(0, TAU), s = rnd(40, 190); emit(x, y, Math.cos(a) * s, Math.sin(a) * s, rnd(0.35, 0.9), rnd(5, 10), 1, R.DEATH, 60, 2.2, 1); }
+  const nsh = e.type === 'boss' ? 14 : e.type === 'golem' ? 8 : e.type === 'swarm' ? 1 : 3;
+  for (let i = 0; i < nsh; i++) { const a = rnd(0, TAU), s = rnd(40, 150); emitShard(x, y, Math.cos(a) * s, Math.sin(a) * s - 80, rnd(3, 6) * (r / 12 + 0.5), rnd(0.6, 1.1), 1); }
+  G.fx.push({ kind: 'flash', x, y, s0: r * 2, s1: r * 5, t: 0, dur: 0.28, spr: SPR.purple, a: 0.9 });
+  const gems = e.type === 'boss' ? 0 : rndi(1, 3);
+  for (let i = 0; i < gems; i++) spawnGem(x, y, 1);
+  Snd.S.kill(); vibrate(8);
+  if (e.type === 'golem') G.shake = Math.max(G.shake, 5);
+  if (e.type === 'boss') bossDeath(e);
+}
+function spawnGem(x, y, big) {
+  const a = rnd(0, TAU), s = rnd(50, 130);
+  G.gems.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, age: 0, v: 3, seed: rnd(0, TAU) });
+}
+function bossDeath(e) {
+  G.slowT = 1.3; G.slowScale = 0.22; G.hitStop = 0.12;
+  G.shake = 18; G.flashW = 0.55;
+  Snd.S.bossDeath(); vibrate(180);
+  addText(clamp(e.x, 110, 290), clamp(e.y - 70, 90, 400), 'ПОЖИРАТЕЛЬ ПОВЕРЖЕН!', '#ffd166', 30, 1, 2.2, -14);
+  G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: 10, r1: 260, t: 0, dur: 0.9, c: [255, 220, 150], lw: 10 });
+  G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: 10, r1: 180, t: 0, dur: 0.7, c: [179, 136, 255], lw: 8 });
+  G.fx.push({ kind: 'flash', x: e.x, y: e.y, s0: 100, s1: 520, t: 0, dur: 0.9, spr: SPR.white, a: 1 });
+  for (let i = 0; i < 26; i++) {           // дождь кристаллов маны
+    const gx = rnd(20, 380), gy = rnd(-120, -10);
+    G.gems.push({ x: gx, y: gy, vx: rnd(-20, 20), vy: rnd(120, 260), age: -rnd(0, 0.9), v: 3, seed: rnd(0, TAU), rain: true });
+  }
+  if (!G.demo) { G.score += 500 * G.mult; addText(clamp(e.x, 80, 320), clamp(e.y - 30, 100, 420), '+' + 500 * G.mult, '#ffd166', 22, 0, 1.6, -30); }
+}
+
+function shatter(e) {
+  e.frozen = 0; e.frozenMax = 0;
+  const n = pc(10);
+  for (let i = 0; i < n; i++) { const a = rnd(0, TAU), s = rnd(60, 200); emitShard(e.x, e.y, Math.cos(a) * s, Math.sin(a) * s - 120, rnd(3, 7) * (e.r / 12 + 0.4), rnd(0.7, 1.3), 0); }
+  const np = pc(8);
+  for (let i = 0; i < np; i++) { const a = rnd(0, TAU), s = rnd(20, 120); emit(e.x, e.y, Math.cos(a) * s, Math.sin(a) * s, rnd(0.3, 0.7), 8, 2, R.ICE, 0, 2, 1); }
+  Snd.S.shatter();
+}
+function freezeEnemy(e, dur) {
+  const mul = e.type === 'golem' ? 0.6 : e.type === 'boss' ? 0.4 : 1;
+  e.frozen = Math.max(e.frozen, dur * mul); e.frozenMax = Math.max(e.frozenMax, e.frozen); e.burn = 0; e.frost = 0;
+}
+function breakShield(e) {
+  e.shield = false; e.shieldDown = 6; e.shieldT = 0;
+  const rgb = ELEM_RGB[e.shieldElem] || [255, 255, 255];
+  G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: e.r, r1: e.r * 3, t: 0, dur: 0.5, c: rgb, lw: 6 });
+  G.fx.push({ kind: 'flash', x: e.x, y: e.y, s0: e.r * 2, s1: e.r * 6, t: 0, dur: 0.4, spr: SPR.white, a: 0.9 });
+  const n = pc(22);
+  for (let i = 0; i < n; i++) { const a = rnd(0, TAU), s = rnd(60, 220); emitShard(e.x + Math.cos(a) * e.r, e.y + Math.sin(a) * e.r, Math.cos(a) * s, Math.sin(a) * s - 60, rnd(3, 6), rnd(0.6, 1.2), 2); }
+  addText(e.x, e.y - e.r - 24, 'ЩИТ СНЯТ!', '#fff', 18, 0, 1.2, -30);
+  Snd.S.shieldBreak(); G.shake = Math.max(G.shake, 7);
+}
+function shieldBlock(e, elem) {
+  e.flash = Math.max(e.flash, 0.4);
+  const rgb = ELEM_RGB[e.shieldElem] || [255, 255, 255];
+  G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: e.r + 4, r1: e.r + 16, t: 0, dur: 0.25, c: rgb, lw: 3 });
+  if (!e.blockT || G.time - e.blockT > 0.6) { e.blockT = G.time; addText(e.x, e.y - e.r - 18, 'Нужна стихия ауры!', '#d8caff', 14, 0, 1.0, -26); }
+  Snd.S.shield();
+}
+
+// ---------- башня ----------
+function towerHit(dmg, x, y) {
+  if (G.demo) { G.hurt = 0.4; return; }
+  G.towerHp = Math.max(0, G.towerHp - dmg);
+  G.hurt = 1; G.shake = Math.max(G.shake, 6 + dmg * 0.35); G.towerCrack = Math.min(1, G.towerCrack + dmg / 120);
+  Snd.S.towerHit(); vibrate(50);
+  const n = pc(24);
+  for (let i = 0; i < n; i++) { const a = rnd(0, TAU), s = rnd(40, 170); emit(CX, CY, Math.cos(a) * s, Math.sin(a) * s - 30, rnd(0.4, 0.9), rnd(6, 12), 2, R.RED, 80, 1.8, 1); }
+  G.fx.push({ kind: 'ring', x: CX, y: CY, r0: 8, r1: 90, t: 0, dur: 0.45, c: [255, 70, 90], lw: 6 });
+  addText(CX, CY - 40, '−' + dmg, '#ff6b8f', 24, 0, 1.0, -36);
+  if (G.towerHp <= 0) startGameOver();
+}
+
+// ---------- спавнер и обновление врагов ----------
+function updateSpawner(dt) {
+  if (G.phase !== 'combat') return;
+  G.waveT += dt;
+  while (G.queue.length && G.queue[0].t <= G.waveT) {
+    if (G.tutGate && !G.castedOnce && G.spawned >= 1) { G.waveT = G.queue[0].t - 0.001; break; }
+    const it = G.queue.shift();
+    G.spawned++;
+    if (it.type === 'swarm') spawnSwarm();
+    else if (it.type === 'boss') { const p = { x: 200, y: -70 }; spawnEnemy('boss', p.x, p.y); G.hint = { text: 'Щит снимается стихией цвета ауры!', t: 0, dur: 5 }; }
+    else {
+      const p = spawnPos(it.type);
+      const first = G.wave === 1 && G.spawned === 1 && G.tutGate;
+      spawnEnemy(it.type, first ? 200 + rnd(-40, 40) : p.x, first ? -20 : p.y,
+        { speedMul: G.wave === 1 ? 0.62 : 1, tut: first });
+    }
+  }
+}
+
+function nearestCrystalDir(e) {
+  const dx = CX - e.x, dy = CY - e.y, d = hyp(dx, dy) || 1;
+  return { x: dx / d, y: dy / d, d };
+}
+
+function updateEnemy(e, dt) {
+  e.age += dt;
+  if (e.flash > 0) e.flash = Math.max(0, e.flash - dt * 5);
+  if (e.dotT > 0) e.dotT -= dt;
+  if (e.vort > 0) e.vort -= dt;
+  if (e.frozen > 0) { e.frozen -= dt; if (e.frozen <= 0) { e.frozen = 0; e.thaw = 0.4; } }
+  if (e.thaw > 0) e.thaw -= dt;
+  e.frost = e.frozen > 0 ? Math.min(1, e.frost + dt * 4) : Math.max(0, e.frost - dt * 3);
+  // горение
+  if (e.burn > 0) {
+    if (e.shield) e.burn = 0;
+    else {
+      e.burn -= dt; e.burnAcc += 8 * dt;
+      if (e.burnAcc >= 1) { const d = Math.floor(e.burnAcc); e.burnAcc -= d; hit(e, d, 'fire', { dot: true }); if (e.dead) return; }
+      e.bt = (e.bt || 0) - dt;
+      if (e.bt <= 0) { e.bt = 0.035; emit(e.x + rnd(-e.r, e.r) * 0.7, e.y + rnd(-e.r * 0.3, e.r * 0.6), rnd(-10, 10), rnd(-50, -90), rnd(0.35, 0.6), e.r * 0.9, 2, R.FIRE, -30, 1, 0.9); }
+    }
+  }
+  // босс: щит и призыв
+  if (e.type === 'boss') {
+    if (e.shield) { e.shieldT += dt; if (e.shieldT >= 6) { e.shieldT = 0; e.shieldElem = bossElem(e.shieldElem); G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: e.r, r1: e.r * 2.2, t: 0, dur: 0.5, c: ELEM_RGB[e.shieldElem], lw: 5 }); } }
+    else { e.shieldDown -= dt; if (e.shieldDown <= 0) { e.shield = true; e.shieldT = 0; e.shieldElem = bossElem(e.shieldElem); addText(e.x, e.y - e.r - 20, 'Щит вернулся!', '#d8caff', 15, 0, 1.2, -28); } }
+    if (!e.frozen) {
+      e.summonT -= dt;
+      if (e.summonT <= 0) {
+        e.summonT = 5;
+        let sparks = 0; for (const o of G.enemies) if (!o.dead && o.type === 'spark') sparks++;
+        if (sparks < 8) for (let i = 0; i < 2; i++) { const s = spawnEnemy('spark', e.x + rnd(-40, 40), e.y + e.r * 0.6, { speedMul: 1 }); s.kx = rnd(-60, 60); s.ky = rnd(20, 70); }
+        G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: e.r * 0.5, r1: e.r * 1.8, t: 0, dur: 0.5, c: [138, 43, 226], lw: 6 });
+      }
+    }
+  }
+  // отбрасывание
+  e.x += e.kx * dt; e.y += e.ky * dt;
+  const kd = Math.exp(-5 * dt); e.kx *= kd; e.ky *= kd;
+  if (e.frozen > 0 || e.hold) return;
+  // движение
+  switch (e.type) {
+    case 'spark': {
+      const d = nearestCrystalDir(e);
+      let sp = e.speed;
+      if (e.tut && !G.castedOnce) { sp *= 0.55; if (e.y > L.H * 0.5) sp = 0; }
+      const z = Math.sin(e.age * 2.1 + e.seed) * 22;
+      e.x += (d.x * sp - d.y * z) * dt; e.y += (d.y * sp + d.x * z) * dt;
+      break;
+    }
+    case 'swarm': {
+      const g = e.group;
+      const phi = e.seed + e.age * 2.0;
+      if (g) {
+        const tx = g.x + Math.cos(phi) * e.ro + Math.sin(e.age * 3.1 + e.seed) * 3, ty = g.y + Math.sin(phi * 1.3) * e.ro * 0.8;
+        const k = Math.min(1, 7 * dt);
+        e.x += (tx - e.x) * k; e.y += (ty - e.y) * k;
+      } else { const d = nearestCrystalDir(e); e.x += d.x * e.speed * dt; e.y += d.y * e.speed * dt; }
+      break;
+    }
+    case 'golem': {
+      const d = nearestCrystalDir(e);
+      e.x += d.x * e.speed * dt; e.y += d.y * e.speed * dt;
+      e.stepT += dt;
+      if (e.stepT > 0.95) {
+        e.stepT = 0; if (e.y > 0) { G.shake = Math.max(G.shake, 2.2); Snd.S.golem();
+          for (let i = 0; i < pc(5); i++) emit(e.x + rnd(-e.r, e.r), e.y + e.r * 0.7, rnd(-30, 30), rnd(-25, -5), rnd(0.5, 0.9), 10, 22, R.SMOKE, 0, 1.5, 0.55); }
+      }
+      break;
+    }
+    case 'weaver': {
+      const ty = L.H * 0.31;
+      if (e.y < ty) { e.y += e.speed * dt; e.x += (e.anchorX - e.x) * Math.min(1, dt); }
+      else {
+        const wantX = e.anchorX + Math.sin(e.age * 0.55 + e.seed) * 80;
+        e.x += (wantX - e.x) * Math.min(1, 1.6 * dt);
+        e.y += (ty + Math.sin(e.age * 1.3 + e.seed) * 6 - e.y) * Math.min(1, 2 * dt);
+        e.fireT -= dt;
+        if (e.fireT <= 0) {
+          e.fireT = 3;
+          const d = nearestCrystalDir(e);
+          G.shots.push({ x: e.x, y: e.y + 8, vx: d.x * 120, vy: d.y * 120, r: 7, age: 0, dead: false });
+          G.fx.push({ kind: 'ring', x: e.x, y: e.y, r0: 4, r1: 30, t: 0, dur: 0.3, c: [255, 59, 107], lw: 3 });
+          Snd.S.shot();
+        }
+      }
+      break;
+    }
+    case 'boss': {
+      const d = nearestCrystalDir(e);
+      e.x += d.x * e.speed * dt * 0.8; e.y += d.y * e.speed * dt;
+      break;
+    }
+  }
+  // касание кристалла башни
+  if (e.type !== 'weaver') {
+    const d = hyp(CX - e.x, CY - e.y);
+    if (d < e.r * 0.75 + 15) {
+      e.dead = true; if (e.group) e.group.n--;
+      const rr = e.r;
+      for (let i = 0; i < pc(14); i++) { const a = rnd(0, TAU), s = rnd(30, 140); emit(e.x, e.y, Math.cos(a) * s, Math.sin(a) * s, rnd(0.3, 0.7), rr * 0.8, 2, R.DEATH, 40, 2, 1); }
+      towerHit(e.dmg, e.x, e.y);
+    }
+  }
+}
+
+function updateGroups(dt) {
+  for (let i = G.groups.length - 1; i >= 0; i--) {
+    const g = G.groups[i];
+    if (g.n <= 0) { G.groups.splice(i, 1); continue; }
+    const dx = CX - g.x, dy = CY - g.y, d = hyp(dx, dy) || 1;
+    g.x += dx / d * g.speed * dt; g.y += dy / d * g.speed * dt;
+  }
+}
+
+function updateShots(dt) {
+  for (const s of G.shots) {
+    if (s.dead) continue;
+    s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt;
+    s.tt = (s.tt || 0) - dt;
+    if (s.tt <= 0) { s.tt = 0.03; emit(s.x, s.y, rnd(-8, 8), rnd(-8, 8), 0.4, 13, 3, R.DEATH, 0, 2, 0.85); }
+    if (hyp(CX - s.x, CY - s.y) < 18) { s.dead = true; towerHit(10, s.x, s.y); }
+    else if (s.y > L.H + 20 || s.x < -40 || s.x > 440 || s.y < -80) s.dead = true;
+  }
+  let j = 0; for (let i = 0; i < G.shots.length; i++) if (!G.shots[i].dead) G.shots[j++] = G.shots[i]; G.shots.length = j;
+}
+function popShot(s) {
+  if (s.dead) return;
+  s.dead = true;
+  for (let i = 0; i < pc(10); i++) { const a = rnd(0, TAU), v = rnd(30, 110); emit(s.x, s.y, Math.cos(a) * v, Math.sin(a) * v, rnd(0.3, 0.6), 9, 2, R.DEATH, 0, 2, 1); }
+  G.fx.push({ kind: 'ring', x: s.x, y: s.y, r0: 4, r1: 26, t: 0, dur: 0.25, c: [255, 120, 200], lw: 3 });
+  if (!G.demo) { G.score += 10 * G.mult; }
+  addText(s.x, s.y - 12, 'Сбито!', '#ffd0ff', 13, 0, 0.8, -30);
+}
+function killShotsCircle(x, y, r) { for (const s of G.shots) if (!s.dead && hyp(s.x - x, s.y - y) <= r + s.r) popShot(s); }
+function killShotsBand(y, h, x0, x1) { for (const s of G.shots) if (!s.dead && Math.abs(s.y - y) <= h + s.r && s.x >= x0 - s.r && s.x <= x1 + s.r) popShot(s); }
+function killShotsColumn(x, w) { for (const s of G.shots) if (!s.dead && Math.abs(s.x - x) <= w + s.r) popShot(s); }
+
+function updateGems(dt) {
+  const tx = CX, ty = CY + 4;
+  for (const g of G.gems) {
+    g.age += dt;
+    if (g.age < 0) continue;
+    g.seed += dt;
+    if (g.rain) {
+      if (g.age < 0.9) { g.y += g.vy * dt; g.x += g.vx * dt; g.vy *= (1 - 1.2 * dt); g.vx *= (1 - 1.2 * dt); }
+      else homeGem(g, dt, tx, ty);
+    } else if (g.age < 0.32) { g.x += g.vx * dt; g.y += g.vy * dt; const d = Math.exp(-5 * dt); g.vx *= d; g.vy *= d; }
+    else homeGem(g, dt, tx, ty);
+    g.tt = (g.tt || 0) - dt;
+    if (g.tt <= 0) { g.tt = 0.04; emit(g.x, g.y, rnd(-6, 6), rnd(-6, 6), 0.35, 9, 1, R.MANA, 0, 2, 0.8); }
+    if (!g.done && g.age > 0.3 && hyp(tx - g.x, ty - g.y) < 14) {
+      g.done = true;
+      if (!G.demo) G.mana = Math.min(100, G.mana + g.v);
+      G.crystalPulse = Math.min(1.4, G.crystalPulse + 0.3);
+      for (let i = 0; i < pc(4); i++) emit(tx, ty, rnd(-50, 50), rnd(-70, 10), 0.4, 10, 2, R.MANA, 20, 2, 1);
+      Snd.S.gem();
+    }
+  }
+  let j = 0; for (let i = 0; i < G.gems.length; i++) if (!G.gems[i].done) G.gems[j++] = G.gems[i]; G.gems.length = j;
+}
+function homeGem(g, dt, tx, ty) {
+  const dx = tx - g.x, dy = ty - g.y, d = hyp(dx, dy) || 1;
+  const t = g.age - (g.rain ? 0.9 : 0.32);
+  const sp = Math.min(720, 160 + t * 1500);
+  // небольшая дуга: смещаем по нормали, затухает у цели
+  const nx = -dy / d, ny = dx / d, arc = Math.sin(g.seed * 3) * 40 * Math.min(1, d / 200);
+  g.x += (dx / d * sp + nx * arc) * dt; g.y += (dy / d * sp + ny * arc) * dt;
+}
+// ============================================================================
+//  ЗАКЛИНАНИЯ, РЕАКЦИИ СТИХИЙ, ЭФФЕКТЫ (fx), ШАГ СИМУЛЯЦИИ
+// ============================================================================
+function skyTint(name, a) { G.tint = ELEM_RGB[name] || [255, 255, 255]; G.tintA = Math.max(G.tintA, a == null ? 0.5 : a); }
+function addRing(x, y, r0, r1, dur, rgb, lw) { G.fx.push({ kind: 'ring', x, y, r0, r1, t: 0, dur, c: rgb, lw: lw || 5 }); }
+function addFlash(x, y, s0, s1, dur, spr, a) { G.fx.push({ kind: 'flash', x, y, s0, s1, t: 0, dur, spr, a: a == null ? 1 : a }); }
+
+// ---------- реакция стихий ----------
+function reaction(key, x, y) {
+  const r = REACT[key];
+  curReact = key;
+  G.stats.reactions[key] = (G.stats.reactions[key] || 0) + 1;
+  G.reactTotal++;
+  G.lastReaction = { key, name: r.name, t: G.time };
+  addText(clamp(x, 120, 280), clamp(y - 46, 80, L.H * 0.7), r.name, r.col, 34, 1, 1.5, -20);
+  if (!G.demo) { G.slowT = Math.max(G.slowT, 0.35); G.slowScale = 0.3; G.hitStop = Math.max(G.hitStop, 0.06); }
+  G.shake = Math.max(G.shake, 10);
+  G.chroma = 3;
+  G.flashW = Math.max(G.flashW, 0.22);
+  Snd.S.reaction(r.root); vibrate(35);
+}
+
+// ---------- попадание по списку ----------
+function enemiesNear(x, y, r, pad) {
+  const out = [];
+  for (const e of G.enemies) if (!e.dead && hyp(e.x - x, e.y - y) <= r + e.r * (pad == null ? 0.5 : pad)) out.push(e);
+  return out;
+}
+function nearestEnemy(x, y, maxD, skip) {
+  let best = null, bd = maxD;
+  for (const e of G.enemies) {
+    if (e.dead || (skip && skip.has(e.id))) continue;
+    const d = hyp(e.x - x, e.y - y);
+    if (d <= bd) { bd = d; best = e; }
+  }
+  return best;
+}
+
+// ---------- ОГОНЬ ----------
+function castFire(x, y) {
+  const x0 = CX, y0 = CY - 6, dx = x - x0, dy = y - y0, dist = hyp(dx, dy) || 1;
+  const dur = 0.26 + 0.24 * clamp(dist / 700, 0, 1);
+  const side = (x >= CX ? -1 : 1) * 0.2 * dist;
+  G.fx.push({ kind: 'fireball', x0, y0, x1: x, y1: y, cx: (x0 + x) / 2 + (-dy / dist) * side, cy: (y0 + y) / 2 + (dx / dist) * side - 50,
+    t: 0, dur, x: x0, y: y0, tt: 0 });
+  Snd.S.fireLaunch();
+}
+function fireBurst(x, y) {
+  addFlash(x, y, 40, 290, 0.24, SPR.white, 1);
+  addFlash(x, y, 80, 260, 0.55, SPR.orange, 1);
+  addFlash(x, y, 50, 170, 0.4, SPR.yellow, 1);
+  addRing(x, y, 12, 92, 0.38, [255, 190, 100], 8);
+  addRing(x, y, 6, 60, 0.28, [255, 255, 255], 4);
+  const n = pc(rndi(62, 100));
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, TAU), s = Math.pow(Math.random(), 0.6) * 260 + 20;
+    emit(x, y, Math.cos(a) * s, Math.sin(a) * s * 0.9, rnd(0.45, 1.0), rnd(26, 58), 6, R.FIRE, -50, 2.6, 0.95);
+  }
+  const ne = pc(26);
+  for (let i = 0; i < ne; i++) { const a = rnd(-TAU / 2, 0) + rnd(-0.3, 0.3), s = rnd(60, 260); emit(x, y, Math.cos(a) * s, Math.sin(a) * s, rnd(0.9, 1.6), rnd(5, 9), 1.5, R.EMBER, 320, 0.8, 1); }
+  const nsm = pc(14);
+  for (let i = 0; i < nsm; i++) { const a = rnd(0, TAU), s = rnd(10, 90); emit(x + Math.cos(a) * 14, y + Math.sin(a) * 14, Math.cos(a) * s, Math.sin(a) * s - 30, rnd(1.0, 1.8), 22, 52, R.SMOKE, -26, 1.2, 0.6); }
+  G.fx.push({ kind: 'mark', x, y: y + 6, r: 52, t: 0, dur: 1.0 });
+  G.shake = Math.max(G.shake, 6);
+}
+function explodeFire(x, y) {
+  fireBurst(x, y);
+  Snd.S.fire(); vibrate(25); skyTint('fire', 0.45);
+  const dm = G.bless.fireDmg;
+  // огненный смерч: огонь в активный вихрь
+  for (const f of G.fx) {
+    if (f.kind === 'vortex' && !f.dead && !f.fiery && f.t < f.dur && hyp(x - f.x, y - f.y) <= f.r) {
+      f.fiery = true; f.dur = Math.max(f.dur, f.t + 2.4);
+      curReact = 'tornado';
+      reaction('tornado', f.x, f.y);
+      addRing(f.x, f.y, f.r * 0.3, f.r * 1.15, 0.5, [255, 150, 40], 9);
+      addFlash(f.x, f.y, f.r, f.r * 3, 0.5, SPR.orange, 1);
+      for (let i = 0; i < pc(50); i++) { const a = rnd(0, TAU), r = rnd(0, f.r); emit(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r, -Math.sin(a) * 90, Math.cos(a) * 90 - 80, rnd(0.5, 1.1), 18, 4, R.FIRE, -80, 1, 0.9); }
+      break;
+    }
+  }
+  killShotsCircle(x, y, 70);
+  let steamed = false;
+  for (const e of G.enemies) {
+    if (e.dead || hyp(e.x - x, e.y - y) > 70 + e.r * 0.5) continue;
+    if (e.frozen > 0 && !e.shield) {
+      const px = e.x, py = e.y;
+      curReact = 'steam';
+      hit(e, 40 * dm, 'fire', { sx: x, sy: y, frozenMul: 2.5, react: true });
+      steamBurst(px, py);
+      for (const o of G.enemies) if (o !== e && !o.dead && hyp(o.x - px, o.y - py) <= 90 + o.r * 0.4) hit(o, 15, 'fire', { sx: px, sy: py, react: true, noThaw: true });
+      if (!steamed) { steamed = true; reaction('steam', px, py); }
+    } else {
+      hit(e, 40 * dm, 'fire', { sx: x, sy: y });
+      if (!e.dead && !e.shield) { e.burn = 3; e.burnAcc = 0; }
+    }
+  }
+}
+function steamBurst(x, y) {
+  addRing(x, y, 14, 90, 0.5, [235, 248, 255], 10);
+  addFlash(x, y, 50, 230, 0.4, SPR.white, 1);
+  for (let i = 0; i < pc(26); i++) { const a = rnd(0, TAU), s = rnd(20, 150); emit(x + Math.cos(a) * 8, y + Math.sin(a) * 8, Math.cos(a) * s, Math.sin(a) * s - 40, rnd(0.9, 1.7), 30, 84, R.STEAM, -35, 1.6, 0.8); }
+  for (let i = 0; i < pc(20); i++) { const a = rnd(0, TAU), s = rnd(60, 220); emit(x, y, Math.cos(a) * s, Math.sin(a) * s, rnd(0.3, 0.6), 12, 2, R.ICE, 0, 2.5, 1); }
+}
+
+// ---------- МОЛНИЯ ----------
+function boltPath(x0, y0, x1, y1, rough) {
+  let pts = [{ x: x0, y: y0 }, { x: x1, y: y1 }];
+  let disp = hyp(x1 - x0, y1 - y0) * 0.2 * rough;
+  for (let it = 0; it < 6; it++) {
+    const out = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy) || 1;
+      const o = (Math.random() * 2 - 1) * disp;
+      out.push({ x: mx - dy / d * o, y: my + dx / d * o }); out.push(b);
+    }
+    pts = out; disp *= 0.55;
+    if (pts.length > 200) break;
+  }
+  return pts;
+}
+function boltShapes(links) {
+  const paths = [];
+  for (const l of links) {
+    const m = boltPath(l.x0, l.y0, l.x1, l.y1, l.main ? 1 : 0.8);
+    paths.push({ pts: m, w: l.main ? 1 : 0.8 });
+    const ang = Math.atan2(l.y1 - l.y0, l.x1 - l.x0);
+    for (let i = 4; i < m.length - 4; i += rndi(5, 10)) {
+      if (Math.random() < 0.5) {
+        const b = m[i], a2 = ang + rnd(-1, 1), len = rnd(22, l.main ? 90 : 45);
+        paths.push({ pts: boltPath(b.x, b.y, b.x + Math.cos(a2) * len, b.y + Math.sin(a2) * len, 0.9), w: 0.5 });
+      }
+    }
+  }
+  return paths;
+}
+function addBolt(links) {
+  const f = { kind: 'bolt', links, t: 0, dur: 0.34, regen: 0, paths: boltShapes(links) };
+  G.fx.push(f);
+}
+function boltImpact(x, y, big) {
+  addFlash(x, y, 20, big ? 120 : 80, 0.2, SPR.cyan, 1);
+  for (let i = 0; i < pc(big ? 16 : 10); i++) { const a = rnd(0, TAU), s = rnd(60, 220); emit(x, y, Math.cos(a) * s, Math.sin(a) * s, rnd(0.2, 0.5), rnd(6, 11), 1.5, R.BOLT, 160, 2, 1); }
+}
+function castLightning(x, y) {
+  Snd.S.lightning(); vibrate(30); skyTint('lightning', 0.55);
+  G.flashW = Math.max(G.flashW, 0.12); G.shake = Math.max(G.shake, 5);
+  const jumpsBase = 3 + G.bless.jumps;
+  // БУРЯ: молния в активный вихрь
+  let vort = null;
+  for (const f of G.fx) if (f.kind === 'vortex' && !f.dead && f.t < f.dur && hyp(x - f.x, y - f.y) <= f.r + 10) { vort = f; break; }
+  if (vort) {
+    const targets = enemiesNear(vort.x, vort.y, vort.r, 0.5);
+    const links = [];
+    curReact = 'storm';
+    for (const e of targets.slice(0, 12)) links.push({ x0: e.x + rnd(-40, 40), y0: -30, x1: e.x, y1: e.y, main: true });
+    if (!links.length) links.push({ x0: vort.x + rnd(-30, 30), y0: -30, x1: vort.x, y1: vort.y, main: true });
+    addBolt(links);
+    for (const e of targets) { boltImpact(e.x, e.y, false); hit(e, 35, 'lightning', { sx: e.x, sy: e.y - 60, react: true }); }
+    boltImpact(vort.x, vort.y, true);
+    killShotsCircle(vort.x, vort.y, vort.r);
+    reaction('storm', vort.x, vort.y);
+    return;
+  }
+  const first = nearestEnemy(x, y, 120);
+  if (!first) {   // осечка по цели: молния просто бьёт в точку
+    addBolt([{ x0: x + rnd(-30, 30), y0: -30, x1: x, y1: y, main: true }]);
+    boltImpact(x, y, false); killShotsCircle(x, y, 55);
+    return;
+  }
+  const links = [{ x0: first.x + rnd(-45, 45), y0: -30, x1: first.x, y1: first.y, main: true }];
+  const hitSet = new Set([first.id]);
+  let cur = first, dmg = 35, jumps = jumpsBase, conduct = false;
+  const rx = first.x, ry = first.y;
+  for (let guard = 0; guard < 30; guard++) {
+    const wasFrozen = cur.frozen > 0 && !cur.shield;
+    if (wasFrozen && !conduct) { conduct = true; jumps += 3; curReact = 'conductor'; }
+    const cx = cur.x, cy = cur.y;
+    boltImpact(cx, cy, wasFrozen);
+    hit(cur, dmg, 'lightning', { sx: cx, sy: cy - 60, react: conduct });
+    killShotsCircle(cx, cy, 45);
+    Snd.S.lightJump();
+    if (jumps <= 0) break;
+    const next = nearestEnemy(cx, cy, 150, hitSet);
+    if (!next) break;
+    jumps--; dmg *= 0.8; hitSet.add(next.id);
+    links.push({ x0: cx, y0: cy, x1: next.x, y1: next.y, main: false });
+    cur = next;
+  }
+  addBolt(links);
+  if (conduct) reaction('conductor', rx, ry);
+}
+
+// ---------- ЛЁД ----------
+function castIce(x, y, len) {
+  len = clamp(len || 160, 60, 380);
+  const x0 = x - len / 2, x1 = x + len / 2;
+  Snd.S.ice(); vibrate(20); skyTint('ice', 0.4);
+  const dur = 3 + G.bless.freeze;
+  killShotsBand(y, 30, x0, x1);
+  for (const e of G.enemies) {
+    if (e.dead) continue;
+    if (e.x >= x0 - e.r * 0.5 && e.x <= x1 + e.r * 0.5 && Math.abs(e.y - y) <= 30 + e.r * 0.6) {
+      hit(e, 10, 'ice', { sx: e.x, sy: y + 40, kb: 0.4 });
+      if (!e.dead && !e.shield) { freezeEnemy(e, dur); e.iceT = 0.35; }
+    }
+  }
+  const spikes = [];
+  const cnt = Math.max(5, Math.round(len / 13));
+  for (let i = 0; i < cnt; i++) {
+    const t = (i + rnd(0.1, 0.9)) / cnt;
+    spikes.push({ x: x0 + t * len, h: rnd(16, 46) * (1 - Math.abs(t - 0.5) * 0.5), w: rnd(5, 9), d: t * 0.22, side: rnd(-0.12, 0.12), dy: rnd(-12, 14) });
+  }
+  G.fx.push({ kind: 'ice', x0, x1, y, t: 0, dur: 1.1, spikes });
+  for (let i = 0; i < pc(Math.round(len / 3)); i++) {
+    const px = rnd(x0, x1), t = (px - x0) / len;
+    emit(px, y + rnd(-22, 22), rnd(-14, 14), rnd(-70, -10), rnd(0.5, 1.1), rnd(7, 14), 2, R.ICE, 30, 1.2, 0.95);
+  }
+  G.fx.push({ kind: 'flash', x: x, y: y, s0: len * 0.4, s1: len * 1.2, t: 0, dur: 0.35, spr: SPR.ice, a: 0.65 });
+}
+
+// ---------- ВИХРЬ ----------
+function castVortex(x, y, r) {
+  const R0 = clamp(r || 80, 50, 140) * G.bless.vortexR;
+  Snd.S.vortex(2); vibrate(20); skyTint('vortex', 0.4);
+  G.fx.push({ kind: 'vortex', x, y, r: R0, t: 0, dur: 2, rot: rnd(0, TAU), fiery: false, tt: 0, dead: false });
+  addRing(x, y, R0 * 1.3, R0, 0.35, [179, 136, 255], 6);
+  addFlash(x, y, R0, R0 * 2.4, 0.5, SPR.violet, 0.8);
+}
+function updateVortex(f, dt) {
+  f.t += dt; f.rot += dt * (f.fiery ? 6 : 4.4);
+  const rate = 6 * (f.fiery ? 3 : 1);
+  for (const e of G.enemies) {
+    if (e.dead) continue;
+    const dx = e.x - f.x, dy = e.y - f.y, d = hyp(dx, dy);
+    if (d > f.r + e.r * 0.4) continue;
+    e.vort = 0.25;
+    if (e.frozen <= 0) {
+      const mass = e.type === 'golem' ? 0.4 : e.type === 'boss' ? 0.12 : 1;
+      const ang = Math.atan2(dy, dx) + (3.6 + 80 / (d + 25)) * dt * mass;
+      const nd = Math.max(6, d - (65 + (1 - d / f.r) * 70) * dt * mass);
+      e.x = f.x + Math.cos(ang) * nd; e.y = f.y + Math.sin(ang) * nd;
+    }
+    if (f.fiery && !e.shield) { e.burn = Math.max(e.burn, 3); }
+    e.vAcc += rate * dt;
+    if (e.vAcc >= 1) {
+      const n = Math.floor(e.vAcc); e.vAcc -= n;
+      curReact = f.fiery ? 'tornado' : curReact;
+      hit(e, n, 'vortex', { dot: true, dotBreaks: true, react: f.fiery });
+    }
+  }
+  for (const s of G.shots) if (!s.dead && hyp(s.x - f.x, s.y - f.y) <= f.r) popShot(s);
+  f.tt -= dt;
+  if (f.tt <= 0) {
+    f.tt = 0.03;
+    const n = Math.max(1, Math.round(2 * Q.p));
+    for (let i = 0; i < n; i++) {
+      const a = rnd(0, TAU), rr = f.r * rnd(0.6, 1.05);
+      const sp = 130;
+      emit(f.x + Math.cos(a) * rr, f.y + Math.sin(a) * rr * 0.9, -Math.sin(a) * sp, Math.cos(a) * sp, rnd(0.35, 0.7), rnd(8, 16), 2, f.fiery ? R.FIRE : R.PURPLE, f.fiery ? -60 : 0, 0.6, 0.9);
+    }
+  }
+}
+
+// ---------- ЛУЧ ----------
+function castBeam(x) {
+  const w = 46 * G.bless.beamW;
+  Snd.S.beam(); vibrate(30); skyTint('beam', 0.5);
+  G.flashW = Math.max(G.flashW, 0.08); G.shake = Math.max(G.shake, 4);
+  const frozenList = [];
+  killShotsColumn(x, w / 2);
+  for (const e of G.enemies) {
+    if (e.dead || Math.abs(e.x - x) > w / 2 + e.r * 0.7) continue;
+    const wasFrozen = e.frozen > 0 && !e.shield;
+    const ex = e.x, ey = e.y;
+    if (wasFrozen) curReact = 'prism';
+    hit(e, 60, 'beam', { sx: x, sy: ey, react: wasFrozen });
+    if (wasFrozen) frozenList.push({ x: ex, y: ey, id: e.id });
+  }
+  G.fx.push({ kind: 'beam', x, w, t: 0, dur: 0.85 });
+  for (let i = 0; i < pc(40); i++) { const sx = x + rnd(-w / 2, w / 2), sy = rnd(0, L.H); emit(sx, sy, rnd(-20, 20), rnd(-120, -40), rnd(0.5, 1.1), rnd(5, 11), 1.5, R.BEAM, -20, 1, 1); }
+  if (frozenList.length) {
+    curReact = 'prism';
+    let avgY = 0;
+    for (const f of frozenList) {
+      avgY += f.y;
+      for (const dir of [-1, 1]) {
+        const x0 = f.x, x1 = dir < 0 ? -30 : WORLD_W + 30;
+        G.fx.push({ kind: 'ray', y: f.y, x0, x1, h: 26, t: 0, dur: 0.6, delay: 0.05 });
+        for (const e of G.enemies) {
+          if (e.dead || e.id === f.id) continue;
+          if (Math.abs(e.y - f.y) <= 13 + e.r * 0.6 && e.x >= Math.min(x0, x1) - e.r && e.x <= Math.max(x0, x1) + e.r) hit(e, 30, 'beam', { sx: f.x, sy: e.y, react: true });
+        }
+        killShotsBand(f.y, 13, Math.min(x0, x1), Math.max(x0, x1));
+      }
+    }
+    reaction('prism', x, avgY / frozenList.length);
+  }
+}
+
+// ---------- запуск заклинаний ----------
+function doCast(name, x, y, size) {
+  G.castPulse = 1;
+  switch (name) {
+    case 'fire': castFire(x, y); break;
+    case 'lightning': castLightning(x, y); break;
+    case 'ice': castIce(x, y, size); break;
+    case 'vortex': castVortex(x, y, size); break;
+    case 'beam': castBeam(x); break;
+  }
+}
+
+function failSparks(pts, kind) {   // pts: мировые точки росчерка
+  const rp = kind === 'mana' ? R.RED : kind === 'locked' ? R.PURPLE : R.GREY;
+  const n = pts.length ? Math.min(pts.length, 22) : 0;
+  for (let i = 0; i < n; i++) {
+    const p = pts[Math.floor(i * pts.length / n)];
+    for (let k = 0; k < pc(2); k++) emit(p.x, p.y, rnd(-30, 30), rnd(0, 40), rnd(0.5, 1.0), rnd(7, 12), 1.5, rp, 380, 1, 0.95);
+  }
+}
+function feedbackFail(kind, x, y, pts) {
+  failSparks(pts || [{ x, y }], kind);
+  if (kind === 'mana') { addText(clamp(x, 70, 330), clamp(y - 20, 90, L.H * 0.85), 'Мало маны', '#ff6b7a', 20, 0, 1.2, -34); G.manaFlash = 1; Snd.S.fizzle(); vibrate(15); }
+  else if (kind === 'locked') { addText(clamp(x, 100, 300), clamp(y - 20, 90, L.H * 0.85), 'Эта руна ещё не открыта', '#d8caff', 16, 0, 1.4, -30); Snd.S.fail(); }
+  else { Snd.S.fail(); }
+}
+// проверка и списание маны; возвращает 'ok' | 'locked' | 'nomana' | 'bad'
+function checkCast(name, x, y, pts) {
+  name = normName(name);
+  if (!name) return 'bad';
+  if (!isUnlocked(name)) { feedbackFail('locked', x, y, pts); return 'locked'; }
+  const cost = G.demo ? 0 : runeCost(name);
+  if (G.mana < cost) { feedbackFail('mana', x, y, pts); return 'nomana'; }
+  G.mana -= cost;
+  if (!G.demo) {
+    G.casts++;
+    if (!G.castedOnce) { G.castedOnce = true; G.ghost = null; if (G.hint && G.hint.tut) G.hint = null; if (!prefs.tutDone) { prefs.tutDone = true; store.set('tutorial', true); } }
+  }
+  return 'ok';
+}
+// «идеальная» форма руны в мировых координатах для анимации
+function shapeWorld(name, cx, cy, w, h) {
+  let pts;
+  switch (name) {
+    case 'fire': pts = Rec.shape('fire', { hr: 0.85 }); break;
+    case 'lightning': pts = Rec.shape('lightning', {}); break;
+    case 'ice': pts = Rec.shape('ice', {}); break;
+    case 'beam': pts = Rec.shape('beam', {}); break;
+    default: pts = Rec.shape('vortex', { start: -Math.PI / 2, turns: 1 });
+  }
+  const bh = name === 'fire' ? 0.85 : 1;
+  const out = [];
+  for (const p of pts) {
+    let x = (p.x - 0.5) * w + cx, y = (p.y - (name === 'fire' ? bh / 2 : 0.5)) * h + cy;
+    out.push({ x, y });
+  }
+  return out;
+}
+function startCastAnim(name, cx, cy, w, h, size) {
+  const pts = shapeWorld(name, cx, cy, w, h);
+  G.fx.push({ kind: 'cast', name, pts, cx, cy, size, t: 0, hold: 0.25, shrink: 0.14, dead: false });
+  Snd.S.hit();
+}
+// заклинание, брошенное «руками» (хук автотеста): мгновенно, без анимации
+function castRune(name, x, y, size) {
+  name = normName(name);
+  if (!name) return 'bad';
+  if (G.screen !== 'play' && !G.demo) return 'inactive';
+  const r = checkCast(name, x, y, null);
+  if (r !== 'ok') return r;
+  const sz = size || (name === 'ice' ? 160 : name === 'vortex' ? 80 : 100);
+  doCast(name, x, y, sz);
+  return 'ok';
+}
+
+// ---------- обновление эффектов ----------
+function updateFx(dt) {
+  const arr = G.fx;
+  for (let i = 0; i < arr.length; i++) {
+    const f = arr[i];
+    switch (f.kind) {
+      case 'fireball': {
+        f.t += dt;
+        const p = Math.min(1, f.t / f.dur), ip = 1 - p;
+        f.x = ip * ip * f.x0 + 2 * ip * p * f.cx + p * p * f.x1; f.y = ip * ip * f.y0 + 2 * ip * p * f.cy + p * p * f.y1;
+        f.tt -= dt;
+        if (f.tt <= 0) {
+          f.tt = 0.008;
+          if (Math.random() < Q.p) emit(f.x + rnd(-3, 3), f.y + rnd(-3, 3), rnd(-25, 25), rnd(-10, 40), rnd(0.25, 0.5), rnd(14, 24), 3, R.FIRE, 0, 2, 0.95);
+          if (Math.random() < 0.3 * Q.p) emit(f.x, f.y, rnd(-30, 30), rnd(-20, 30), rnd(0.5, 0.9), 12, 30, R.SMOKE, -20, 1, 0.4);
+        }
+        if (p >= 1) { f.dead = true; explodeFire(f.x1, f.y1); }
+        break;
+      }
+      case 'vortex': updateVortex(f, dt); if (f.t >= f.dur) f.dead = true; break;
+      case 'bolt': f.t += dt; f.regen -= dt; if (f.regen <= 0 && f.t < f.dur) { f.regen = 0.065; f.paths = boltShapes(f.links); } if (f.t >= f.dur) f.dead = true; break;
+      case 'cast': {
+        f.t += dt;
+        if (f.t >= f.hold + f.shrink) {
+          f.dead = true;
+          const sz = f.size;
+          for (let k = 0; k < pc(14); k++) { const a = rnd(0, TAU), s = rnd(30, 140); emit(f.cx, f.cy, Math.cos(a) * s, Math.sin(a) * s, rnd(0.25, 0.5), rnd(8, 15), 1.5, f.name === 'fire' ? R.FIRE : f.name === 'lightning' ? R.BOLT : f.name === 'ice' ? R.ICE : f.name === 'vortex' ? R.PURPLE : R.BEAM, 0, 2, 1); }
+          addFlash(f.cx, f.cy, 20, 90, 0.2, SPR[f.name === 'fire' ? 'orange' : f.name === 'lightning' ? 'cyan' : f.name === 'ice' ? 'ice' : f.name === 'vortex' ? 'violet' : 'beam'], 1);
+          doCast(f.name, f.cx, f.cy, sz);
+        }
+        break;
+      }
+      default: f.t += dt; if (f.t >= f.dur) f.dead = true;
+    }
+  }
+  let j = 0;
+  for (let i = 0; i < arr.length; i++) if (!arr[i].dead) arr[j++] = arr[i];
+  arr.length = j;
+}
+
+// ---------- конец игры ----------
+function startGameOver() {
+  if (G.screen === 'gameover') return;
+  G.screen = 'gameover'; G.phase = 'dying';
+  G.over = { t: 0, newRec: false, shown: false, score: Math.floor(G.score) };
+  const best = prefs.best;
+  if (G.over.score > best.score) { G.over.newRec = true; best.score = G.over.score; }
+  if (G.wave > best.wave) best.wave = G.wave;
+  store.set('best', best);
+  Snd.S.gameOver(); vibrate(250);
+  G.slowT = 0; G.hitStop = 0;
+}
+
+// ---------- ШАГ СИМУЛЯЦИИ ----------
+function step(dt) {
+  G.time += dt;
+  const live = G.screen === 'play' || G.demo || G.screen === 'gameover';
+  if (!live) return;
+  const playing = G.screen === 'play' && !G.demo;
+  if (playing) {
+    G.mana = Math.min(100, G.mana + 10 * G.bless.regen * dt);
+    if (G.phase === 'intro') { G.introT -= dt; if (G.introT <= 0) startCombat(); }
+    else if (G.phase === 'combat') {
+      updateSpawner(dt);
+      if (!G.queue.length && !G.enemies.length && !G.holdWave) waveCleared();
+    } else if (G.phase === 'clear') { G.clearT -= dt; if (G.clearT <= 0) openBlessing(); }
+  }
+  if (G.demo) demoStep(dt);
+  if (G.screen !== 'play' && !G.demo && G.screen !== 'gameover') return;
+  updateGroups(dt);
+  const en = G.enemies;
+  for (let i = 0; i < en.length; i++) if (!en[i].dead) updateEnemy(en[i], dt);
+  let j = 0; for (let i = 0; i < en.length; i++) if (!en[i].dead) en[j++] = en[i]; en.length = j;
+  updateShots(dt); updateGems(dt); updateFx(dt);
+  if (G.time - G.lastKill > 1.5 && G.combo) { G.combo = 0; G.mult = 1; }
+  if (G.comboShow > 0) G.comboShow -= dt;
+  if (G.castPulse > 0) G.castPulse = Math.max(0, G.castPulse - dt * 3);
+  if (G.crystalPulse > 0) G.crystalPulse = Math.max(0, G.crystalPulse - dt * 2.5);
+  if (G.hurt > 0) G.hurt = Math.max(0, G.hurt - dt * 2.2);
+  if (G.manaFlash > 0) G.manaFlash = Math.max(0, G.manaFlash - dt * 3);
+  if (G.banner) { G.banner.t += dt; if (G.banner.t >= G.banner.dur) G.banner = null; }
+  if (G.hint && G.hint.dur < 9000) { G.hint.t += dt; if (G.hint.t >= G.hint.dur) G.hint = null; }
+}
+
+// ---------- демо-режим (живой фон меню) ----------
+const demo = { t: 0, spawnT: 0.3, castT: 1.2, act: 0, steps: [], cur: null, idx: 0 };
+const DEMO_ACTS = [['ice', 'fire'], ['lightning'], ['vortex', 'lightning'], ['beam'], ['ice', 'beam'], ['vortex', 'fire'], ['fire'], ['ice', 'lightning']];
+function demoStep(dt) {
+  demo.t += dt;
+  demo.spawnT -= dt;
+  if (demo.spawnT <= 0 && G.enemies.length < 8) {
+    demo.spawnT = G.enemies.length < 3 ? 0.5 : rnd(1.1, 2.2);
+    const r = Math.random();
+    const type = r < 0.42 ? 'spark' : r < 0.62 ? 'swarm' : r < 0.8 ? 'golem' : 'weaver';
+    if (type === 'swarm') spawnSwarm();
+    else { const p = spawnPos(type); const e = spawnEnemy(type, p.x, p.y, { speedMul: 0.8 }); if (e.y < 0) e.y = rnd(-20, 50); }
+  }
+  // воспроизведение росчерка «невидимым пальцем»
+  if (demo.cur) {
+    const c = demo.cur;
+    c.t += dt;
+    if (c.targetId) { const te = G.enemies.find(e => e.id === c.targetId && !e.dead); if (te) { c.tx = te.x; c.ty = te.y; } }
+    if (c.t >= c.dur) {
+      demo.cur = null; G.demoStroke = null;
+      startCastAnim(c.name, c.tx, c.ty, c.w, c.h, c.size);
+      demo.castT = c.gap;
+    } else {
+      const pts = shapeWorld(c.name, c.tx, c.ty, c.w, c.h);
+      const n = Math.max(2, Math.floor(pts.length * (c.t / c.dur)));
+      G.demoStroke = pts.slice(0, n);
+    }
+    return;
+  }
+  demo.castT -= dt;
+  if (demo.castT > 0) return;
+  if (!demo.steps.length) {
+    demo.steps = DEMO_ACTS[demo.act++ % DEMO_ACTS.length].slice();
+    demo.target = null;
+  }
+  // цель: враг в видимой зоне, предпочитаем плотные скопления
+  let cand = null, bestN = -1;
+  for (const e of G.enemies) {
+    if (e.dead || e.y < L.H * 0.1 || e.y > L.H * 0.66 || e.x < 40 || e.x > 360) continue;
+    const n = enemiesNear(e.x, e.y, 80, 0).length + Math.random() * 0.6;
+    if (n > bestN) { bestN = n; cand = e; }
+  }
+  if (demo.target && !demo.target.dead) cand = demo.target;
+  if (!cand) { demo.castT = 0.4; return; }
+  demo.target = cand;
+  const name = demo.steps.shift();
+  const size = name === 'ice' ? 190 : name === 'vortex' ? 80 : 100;
+  const w = name === 'ice' ? 190 : name === 'vortex' ? 160 : name === 'beam' ? 0 : 96;
+  const h = name === 'beam' ? 340 : name === 'vortex' ? 160 : name === 'ice' ? 0 : 84;
+  demo.cur = { name, t: 0, dur: 0.55, tx: cand.x, ty: cand.y, w, h, size, targetId: cand.id, gap: demo.steps.length ? 0.55 : rnd(2.4, 3.4) };
+  if (!demo.steps.length) demo.target = null;
+}
+// ============================================================================
+//  ОТРИСОВКА
+// ============================================================================
+let T = 0;                           // реальное время (для визуальных циклов)
+const V = { parX: 0, px: 0.5, shot: 0 };
+const chA = document.createElement('canvas'), chB = document.createElement('canvas');
+
+// заранее отрисованные градиенты луча и инея
+const BEAMCOL = (function () {
+  const c = mkCanvas(64, 4), g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 64, 0);
+  gr.addColorStop(0, 'rgba(255,243,176,0)'); gr.addColorStop(0.22, 'rgba(255,230,140,0.35)'); gr.addColorStop(0.42, 'rgba(255,248,200,0.85)');
+  gr.addColorStop(0.5, 'rgba(255,255,255,1)'); gr.addColorStop(0.58, 'rgba(255,248,200,0.85)'); gr.addColorStop(0.78, 'rgba(255,230,140,0.35)'); gr.addColorStop(1, 'rgba(255,243,176,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 4); return c;
+})();
+const ICEBAND = (function () {
+  const c = mkCanvas(4, 64), g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 64);
+  gr.addColorStop(0, 'rgba(127,216,255,0)'); gr.addColorStop(0.3, 'rgba(180,235,255,0.5)'); gr.addColorStop(0.5, 'rgba(232,251,255,0.85)');
+  gr.addColorStop(0.7, 'rgba(180,235,255,0.5)'); gr.addColorStop(1, 'rgba(127,216,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 64); return c;
+})();
+
+// ---------- вспомогательное: глиф руны (иконка) ----------
+function glyphPts(name, cx, cy, size) {
+  let pts;
+  if (name === 'fire') pts = Rec.shape('fire', { hr: 0.9 });
+  else if (name === 'lightning') pts = Rec.shape('lightning', {});
+  else if (name === 'ice') pts = Rec.shape('ice', {});
+  else if (name === 'beam') pts = Rec.shape('beam', {});
+  else pts = Rec.shape('vortex', { start: -Math.PI / 2, turns: 1 });
+  return pts.map(p => ({ x: cx + (p.x - 0.5) * size, y: cy + (p.y - (name === 'fire' ? 0.45 : 0.5)) * size * (name === 'ice' ? 0 : 1) }));
+}
+function strokePolyline(c, pts) { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.stroke(); }
+function drawGlyph(c, name, cx, cy, size, col, lw, alpha) {
+  const pts = glyphPts(name, cx, cy, size);
+  c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.globalAlpha = alpha == null ? 1 : alpha;
+  c.strokeStyle = col; c.lineWidth = lw * 2.6; c.globalAlpha *= 0.25; strokePolyline(c, pts);
+  c.globalAlpha = alpha == null ? 1 : alpha; c.lineWidth = lw; strokePolyline(c, pts);
+  c.restore();
+}
+// анимация «призрачной руны»: точка-«палец» рисует жест
+function drawGhost(c, name, cx, cy, size, t, alpha, lw) {
+  const rn = RUNE[name];
+  const w = name === 'ice' ? size * 1.5 : name === 'beam' ? 0 : size, h = name === 'beam' ? size * 1.5 : name === 'ice' ? 0 : size * (name === 'fire' ? 0.85 : 1);
+  const pts = shapeWorld(name, cx, cy, w, h);
+  let total = 0; const cum = [0];
+  for (let i = 1; i < pts.length; i++) { total += hyp(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); cum.push(total); }
+  const period = 2.8, u = (t % period) / period;
+  const prog = clamp(u / 0.6, 0, 1);
+  const fade = u > 0.8 ? 1 - (u - 0.8) / 0.2 : 1;
+  const target = total * prog;
+  const part = [];
+  for (let i = 0; i < pts.length; i++) {
+    if (cum[i] <= target) part.push(pts[i]);
+    else { const k = (target - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); part.push({ x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k }); break; }
+  }
+  if (part.length < 2) return;
+  c.save();
+  c.lineCap = 'round'; c.lineJoin = 'round'; c.globalCompositeOperation = 'lighter';
+  c.strokeStyle = rn.c; c.globalAlpha = 0.28 * alpha * fade; c.lineWidth = lw * 3.2; strokePolyline(c, part);
+  c.globalAlpha = 0.65 * alpha * fade; c.lineWidth = lw * 1.4; strokePolyline(c, part);
+  c.strokeStyle = '#fff'; c.globalAlpha = 0.9 * alpha * fade; c.lineWidth = lw * 0.55; strokePolyline(c, part);
+  const hd = part[part.length - 1];
+  c.globalAlpha = alpha * fade;
+  c.drawImage(SPR.white, hd.x - lw * 3.6, hd.y - lw * 3.6, lw * 7.2, lw * 7.2);
+  c.strokeStyle = '#fff'; c.lineWidth = lw * 0.4; c.beginPath(); c.arc(hd.x, hd.y, lw * 2.1, 0, TAU); c.stroke();
+  c.restore();
+}
+
+// ---------- ФОН ----------
+function drawBackground(sx, sy) {
+  const cw = L.cw, ch = L.ch, pad = 24;
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.drawImage(BG.sky, sx * 0.3, sy * 0.3, cw, ch);
+  // звёзды (мерцание, лёгкий параллакс)
+  const px = V.parX;
+  for (const s of BG.stars) {
+    const tw = 0.55 + 0.45 * Math.sin(T * s.sp + s.ph);
+    const x = s.x + px * 6 * s.d + sx * 0.2, y = s.y + sy * 0.2;
+    if (s.big) {
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.45 * tw;
+      ctx.drawImage(SPR.violet, x - 7, y - 7, 14, 14);
+      ctx.globalAlpha = 0.8 * tw; ctx.fillStyle = '#fff'; ctx.fillRect(x - 5 * tw, y - 0.4, 10 * tw, 0.8); ctx.fillRect(x - 0.4, y - 5 * tw, 0.8, 10 * tw);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.globalAlpha = (0.25 + 0.65 * s.d) * tw; ctx.fillStyle = s.d > 0.7 ? '#fff' : '#d8ccff';
+    ctx.fillRect(x, y, s.s, s.s);
+  }
+  ctx.globalAlpha = 1;
+  // подсветка неба цветом заклинания
+  if (G.tintA > 0.01) {
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = G.tintA * 0.34;
+    const g = ctx.createLinearGradient(0, 0, 0, L.panelTop);
+    const c = G.tint; g.addColorStop(0, rgba(c, 0.55)); g.addColorStop(1, rgba(c, 0.05));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, cw, L.panelTop);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  }
+  const sway = Math.sin(T * 0.15) * 3;
+  ctx.drawImage(BG.far, -pad + px * -5 + sway * 0.5 + sx * 0.5, sy * 0.5, cw + pad * 2, ch);
+  ctx.drawImage(BG.mid, -pad + px * -10 + sway + sx * 0.8, sy * 0.8, cw + pad * 2, ch);
+  { const gy = toScreenY(GROUND) - 2 + sy * 0.9, gg = ctx.createLinearGradient(0, gy, 0, L.panelTop);
+    gg.addColorStop(0, '#150b33'); gg.addColorStop(0.3, '#0b0622'); gg.addColorStop(1, '#05030f');
+    ctx.fillStyle = gg;
+    if (L.ox > 0.5) { const hh = Math.max(0, L.panelTop - gy + 2); ctx.fillRect(0, gy, L.ox + 1, hh); ctx.fillRect(L.ox + WORLD_W * L.scale - 1, gy, L.ox + 2, hh); } }
+}
+
+// ---------- ТЕКУЩИЙ РОСЧЕРК ----------
+function drawRibbon(pts, wHead, wTail, alpha, halo, core) {
+  const n = pts.length;
+  if (n < 2) return;
+  const ls = new Array(n), rs = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+    let dx = b.x - a.x, dy = b.y - a.y; const d = hyp(dx, dy) || 1; dx /= d; dy /= d;
+    const u = i / (n - 1), w = lerp(wTail, wHead, Math.pow(u, 1.2)) / 2;
+    ls[i] = { x: pts[i].x - dy * w, y: pts[i].y + dx * w, w }; rs[i] = { x: pts[i].x + dy * w, y: pts[i].y - dx * w, w };
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  const passes = [[3.4, halo, 0.16], [1.9, halo, 0.38], [1.0, core, 0.95]];
+  for (const [m, col, a] of passes) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 0; i < n; i++) ctx.lineTo(pts[i].x + (ls[i].x - pts[i].x) * m, pts[i].y + (ls[i].y - pts[i].y) * m);
+    for (let i = n - 1; i >= 0; i--) ctx.lineTo(pts[i].x + (rs[i].x - pts[i].x) * m, pts[i].y + (rs[i].y - pts[i].y) * m);
+    ctx.closePath();
+    ctx.globalAlpha = a * alpha; ctx.fillStyle = col; ctx.fill();
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+function drawStrokeLayer() {
+  const k = 1 / L.scale;
+  // исчезающие неудачные росчерки
+  for (const f of G.fx) {
+    if (f.kind === 'fade') {
+      const a = 1 - f.t / f.dur;
+      drawRibbon(f.pts, 7 * k * a, 1.5 * k, a, f.halo, f.core);
+    }
+  }
+  // демо-«палец»
+  if (G.demo && G.demoStroke && G.demoStroke.length > 1) {
+    drawRibbon(G.demoStroke, 8 * k, 1.5 * k, 1, 'rgba(190,170,255,1)', '#ffffff');
+    const hd = G.demoStroke[G.demoStroke.length - 1]; glow(SPR.white, hd.x, hd.y, 34 * k, 0.9);
+  }
+  if (S.down && S.pts.length > 1) {
+    drawRibbon(S.pts, 8.5 * k, 1.2 * k, 1, 'rgba(170,200,255,1)', '#ffffff');
+    const hd = S.pts[S.pts.length - 1];
+    ctx.globalCompositeOperation = 'lighter';
+    glow(SPR.white, hd.x, hd.y, 40 * k, 0.9); glow(SPR.violet, hd.x, hd.y, 70 * k, 0.5);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  }
+}
+
+// ---------- БАШНЯ И МАГ ----------
+function drawTower() {
+  const dim = G.screen === 'gameover' ? clamp(1 - G.over.t / 1.3, 0.04, 1) : 1;
+  ctx.drawImage(BG.ground, 0, BG.groundY, WORLD_W, L.H - BG.groundY);
+  const bx = CX, wy = TOWER_TOP;
+  // окна
+  ctx.globalCompositeOperation = 'lighter';
+  const wins = [[bx - 16, wy + 22], [bx + 16, wy + 22], [bx, wy + 46]];
+  wins.forEach((w, i) => {
+    const fl = 0.7 + 0.3 * Math.sin(T * (4 + i * 1.7) + i * 2);
+    ctx.globalAlpha = 0.9 * fl * dim; ctx.drawImage(SPR.orange, w[0] - 9, w[1] - 9, 18, 18);
+    ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(255,214,140,' + (0.9 * fl * dim) + ')';
+    ctx.beginPath(); ctx.moveTo(w[0] - 2.4, w[1] + 4); ctx.lineTo(w[0] - 2.4, w[1] - 1); ctx.arc(w[0], w[1] - 1, 2.4, Math.PI, 0); ctx.lineTo(w[0] + 2.4, w[1] + 4); ctx.closePath(); ctx.fill();
+  });
+  ctx.globalCompositeOperation = 'source-over';
+  // трещины на башне
+  if (G.towerCrack > 0.05) {
+    ctx.strokeStyle = 'rgba(255,90,120,' + (0.35 + G.towerCrack * 0.5) + ')'; ctx.lineWidth = 1.1;
+    const n = Math.ceil(G.towerCrack * 4);
+    const cr = [[-18, 0, -10, 12, -16, 24, -9, 34], [10, 4, 16, 16, 9, 26, 14, 40], [-4, 22, 2, 32, -3, 46, 4, 56], [20, 24, 14, 36, 22, 50, 17, 60]];
+    for (let i = 0; i < n; i++) { const c = cr[i]; ctx.beginPath(); ctx.moveTo(bx + c[0], wy + c[1]); for (let k = 2; k < 8; k += 2) ctx.lineTo(bx + c[k], wy + c[k + 1]); ctx.stroke(); }
+  }
+  // маг (масштаб MS)
+  const casting = G.castPulse, MS = 1.35;
+  const my = wy - 6, lift = casting * 9;
+  ctx.save(); ctx.translate(bx - 2, my); ctx.scale(MS, MS);
+  ctx.fillStyle = '#07040f';
+  ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-5, -17); ctx.lineTo(5, -17); ctx.lineTo(9, 0); ctx.closePath(); ctx.fill();   // мантия
+  ctx.beginPath(); ctx.arc(0, -20, 4.6, 0, TAU); ctx.fill();                                                                 // голова
+  ctx.beginPath(); ctx.moveTo(-7.5, -22.5); ctx.lineTo(0.5, -37 - casting * 2); ctx.lineTo(7.5, -22.5); ctx.closePath(); ctx.fill(); // шляпа
+  ctx.beginPath(); ctx.ellipse(0, -22.4, 8.6, 1.9, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(179,136,255,0.75)'; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-5, -17); ctx.lineTo(-4, -22); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-8.4, -22.4); ctx.lineTo(0.5, -37 - casting * 2); ctx.stroke();
+  // посох и руки
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#0a0618'; ctx.lineWidth = 2.1;
+  ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(12, -26 - lift * 0.4); ctx.stroke();
+  ctx.strokeStyle = 'rgba(179,136,255,0.6)'; ctx.lineWidth = 0.7; ctx.stroke();
+  ctx.strokeStyle = '#07040f'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(4, -14); ctx.lineTo(11, -17 - lift); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-4, -14); ctx.lineTo(-10, -12 - lift * 1.6); ctx.stroke();
+  // огонёк на посохе + глаза мага
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = (0.6 + 0.4 * casting + 0.15 * Math.sin(T * 5)) * dim; ctx.drawImage(SPR.violet, 12 - 9, -26 - lift * 0.4 - 9, 18, 18);
+  ctx.globalAlpha = 0.95 * dim; ctx.drawImage(SPR.cyan, -3.4, -21.8, 3.2, 3.2); ctx.drawImage(SPR.cyan, 0.4, -21.8, 3.2, 3.2);
+  ctx.restore();
+  ctx.globalCompositeOperation = 'lighter';
+  // нить энергии посох → кристалл при заклинании
+  if (casting > 0.05) {
+    ctx.globalAlpha = casting * 0.7; ctx.strokeStyle = 'rgba(190,160,255,1)'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(bx - 2 + 12 * MS, my - (26 + lift * 0.4) * MS); ctx.quadraticCurveTo(bx + 30, (my + CY) / 2, bx, CY + 10); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  drawCrystal(dim);
+}
+function drawCrystal(dim) {
+  const cy = CY + Math.sin(T * 2.1) * 2.5;
+  const pulse = 0.5 + 0.5 * Math.sin(T * 2.6) + G.crystalPulse * 0.8 + G.castPulse * 0.5;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = clamp((0.55 + 0.3 * pulse) * dim, 0, 1); ctx.drawImage(SPR.violet, CX - 78, cy - 78, 156, 156);
+  ctx.globalAlpha = clamp((0.5 + 0.35 * pulse) * dim, 0, 1); ctx.drawImage(SPR.cyan, CX - 32, cy - 32, 64, 64);
+  if (G.hurt > 0) { ctx.globalAlpha = G.hurt; ctx.drawImage(SPR.red, CX - 80, cy - 80, 160, 160); }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.save(); ctx.translate(CX, cy); ctx.scale(1.25 + 0.05 * pulse, 1.25 + 0.05 * pulse);
+  const bright = dim;
+  // кристалл-ромб с гранями
+  const P = [[0, -19], [11, -5], [0, 17], [-11, -5]];
+  const gr = ctx.createLinearGradient(-11, -19, 11, 17);
+  gr.addColorStop(0, 'rgb(' + Math.round(210 * bright + 20) + ',' + Math.round(240 * bright + 10) + ',255)'); gr.addColorStop(0.5, 'rgb(' + Math.round(120 * bright + 20) + ',' + Math.round(130 * bright + 10) + ',' + Math.round(240 * bright + 20) + ')'); gr.addColorStop(1, 'rgb(' + Math.round(90 * bright + 15) + ',' + Math.round(40 * bright + 10) + ',' + Math.round(180 * bright + 20) + ')');
+  ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(P[i][0], P[i][1]); ctx.closePath();
+  ctx.fillStyle = gr; ctx.fill();
+  ctx.strokeStyle = 'rgba(235,245,255,' + (0.9 * bright) + ')'; ctx.lineWidth = 1.1; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,' + (0.45 * bright) + ')';
+  ctx.beginPath(); ctx.moveTo(0, -19); ctx.lineTo(11, -5); ctx.lineTo(0, -3); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(40,10,110,' + (0.35) + ')';
+  ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(-11, -5); ctx.lineTo(0, 17); ctx.closePath(); ctx.fill();
+  // трещины кристалла
+  if (G.towerCrack > 0.1) {
+    ctx.strokeStyle = 'rgba(255,60,100,0.9)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-3, -12); ctx.lineTo(2, -4); ctx.lineTo(-2, 4); ctx.lineTo(3, 11); ctx.stroke();
+    if (G.towerCrack > 0.5) { ctx.beginPath(); ctx.moveTo(2, -4); ctx.lineTo(8, -1); ctx.moveTo(-2, 4); ctx.lineTo(-8, 7); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+
+// ---------- ВРАГИ ----------
+function polarShape(e, n, fn) {
+  ctx.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const a = i / n * TAU, rr = fn(a, i % n);
+    const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+    if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+  }
+  ctx.closePath();
+}
+function bodyPath(e) {
+  const r = e.r, t = T + e.seed * 3;
+  switch (e.type) {
+    case 'spark': polarShape(e, 22, a => r * (0.86 + 0.12 * Math.sin(a * 5 + t * 7)) + r * 1.9 * Math.pow(Math.max(0, -Math.sin(a)), 5) * (0.8 + 0.2 * Math.sin(t * 11))); break;
+    case 'swarm': polarShape(e, 16, a => r * 0.8 + r * 1.7 * Math.pow(Math.abs(Math.cos(a)), 7) * (0.55 + 0.45 * Math.sin(t * 20))); break;
+    case 'golem': {
+      if (!e.rr) { e.rr = []; for (let i = 0; i < 12; i++) e.rr.push(0.72 + 0.36 * Math.abs(Math.sin(e.seed * 7 + i * 2.17))); }
+      ctx.beginPath();
+      for (let i = 0; i <= 12; i++) {
+        const a = (i % 12) / 12 * TAU, rr = r * e.rr[i % 12];
+        let x = Math.cos(a) * rr * 1.08, y = Math.sin(a) * rr;
+        if (y > r * 0.72) y = r * 0.72;
+        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      }
+      ctx.closePath(); break;
+    }
+    case 'weaver': polarShape(e, 18, a => r * (0.78 + 0.1 * Math.sin(a * 3 + t * 2)) * (1 + 0.25 * Math.pow(Math.max(0, -Math.sin(a)), 3))); break;
+    case 'boss': polarShape(e, 48, a => r * (0.9 + 0.06 * Math.sin(a * 5 + t * 1.4) + 0.035 * Math.sin(a * 9 - t * 2.2))); break;
+  }
+}
+function eyesOf(e) {
+  const r = e.r;
+  switch (e.type) {
+    case 'spark': return [[-r * 0.36, -r * 0.05, r * 0.55], [r * 0.36, -r * 0.05, r * 0.55]];
+    case 'swarm': return [[-r * 0.28, -r * 0.05, r * 0.7], [r * 0.28, -r * 0.05, r * 0.7]];
+    case 'golem': return [[-r * 0.34, -r * 0.22, r * 0.5], [r * 0.34, -r * 0.22, r * 0.5]];
+    case 'weaver': return [[-r * 0.42, -r * 0.1, r * 0.4], [r * 0.42, -r * 0.1, r * 0.4], [-r * 0.14, -r * 0.2, r * 0.3], [r * 0.14, -r * 0.2, r * 0.3]];
+    case 'boss': return [[-r * 0.5, -r * 0.22, r * 0.3], [-r * 0.25, -r * 0.34, r * 0.34], [0, -r * 0.4, r * 0.4], [r * 0.25, -r * 0.34, r * 0.34], [r * 0.5, -r * 0.22, r * 0.3]];
+  }
+  return [];
+}
+const SHIELD_SPR = { fire: 'orange', lightning: 'cyan', ice: 'ice', vortex: 'violet', beam: 'beam' };
+const VS = { spark: 1.3, swarm: 1.4, golem: 1.05, weaver: 1.18, boss: 1.0 };
+function drawEnemy(e) {
+  const er = e.r; e.r = er * (VS[e.type] || 1);
+  drawEnemyInner(e);
+  e.r = er;
+}
+function drawEnemyInner(e) {
+  const x = e.x, r = e.r;
+  const bob = e.type === 'weaver' ? Math.sin(T * 3 + e.seed) * 2 : e.type === 'golem' ? Math.abs(Math.sin(e.stepT * Math.PI / 0.95)) * -3 : 0;
+  const y = e.y + bob;
+  const st = e.type === 'boss' && e.shield ? SHIELD_SPR[e.shieldElem] : 'purple';
+  // аура
+  ctx.globalCompositeOperation = 'lighter';
+  const al = (0.62 + 0.18 * Math.sin(T * 3 + e.seed)) * (e.frost > 0 ? 1 - e.frost * 0.6 : 1);
+  glow(SPR[st], x, y, r * (e.type === 'boss' ? 4.8 : e.type === 'golem' ? 3.8 : 3.6), al);
+  if (e.burn > 0) glow(SPR.orange, x, y, r * 3.2, 0.5);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.save(); ctx.translate(x, y);
+  if (e.type === 'weaver') {   // ножки
+    ctx.strokeStyle = '#120a1f'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const side = i < 3 ? -1 : 1, k = i % 3, ph = Math.sin(T * 4 + i);
+      ctx.beginPath(); ctx.moveTo(side * r * 0.3, r * 0.1 + k * 2);
+      ctx.quadraticCurveTo(side * r * (1.2 + k * 0.1), -r * 0.2 + k * 4 + ph * 2, side * r * (1.5 - k * 0.15), r * (0.7 + k * 0.35) + ph * 2); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(138,43,226,0.5)'; ctx.lineWidth = 0.7;
+    for (let i = 0; i < 6; i++) {
+      const side = i < 3 ? -1 : 1, k = i % 3, ph = Math.sin(T * 4 + i);
+      ctx.beginPath(); ctx.moveTo(side * r * 0.3, r * 0.1 + k * 2);
+      ctx.quadraticCurveTo(side * r * (1.2 + k * 0.1), -r * 0.2 + k * 4 + ph * 2, side * r * (1.5 - k * 0.15), r * (0.7 + k * 0.35) + ph * 2); ctx.stroke();
+    }
+  }
+  bodyPath(e);
+  ctx.fillStyle = PAL.enemy; ctx.fill();
+  const rim = e.type === 'boss' && e.shield ? rgba(ELEM_RGB[e.shieldElem], 0.95) : 'rgba(176,92,255,0.95)';
+  ctx.strokeStyle = rim; ctx.lineWidth = e.type === 'boss' ? 2.6 : 1.8; ctx.stroke();
+  if (e.type === 'golem') {   // светящиеся трещины
+    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,70,140,' + (0.55 + 0.25 * Math.sin(T * 2 + e.seed)) + ')'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(-r * 0.5, -r * 0.5); ctx.lineTo(-r * 0.2, -r * 0.1); ctx.lineTo(-r * 0.45, r * 0.25); ctx.lineTo(-r * 0.2, r * 0.6);
+    ctx.moveTo(r * 0.55, -r * 0.35); ctx.lineTo(r * 0.25, 0); ctx.lineTo(r * 0.5, r * 0.4); ctx.moveTo(0, -r * 0.7); ctx.lineTo(r * 0.1, -r * 0.35); ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (e.type === 'boss') {    // пасть
+    ctx.save(); bodyPath(e); ctx.clip();
+    const mg = ctx.createRadialGradient(0, r * 0.3, 2, 0, r * 0.3, r * 0.55);
+    const open = 0.75 + 0.25 * Math.sin(T * 2 + e.seed);
+    mg.addColorStop(0, 'rgba(255,59,107,' + 0.95 * open + ')'); mg.addColorStop(0.6, 'rgba(120,10,70,0.8)'); mg.addColorStop(1, 'rgba(18,10,31,0)');
+    ctx.fillStyle = mg; ctx.beginPath(); ctx.ellipse(0, r * 0.32, r * 0.52, r * 0.26 * open, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,240,250,0.85)';
+    for (let i = -4; i <= 4; i++) { ctx.beginPath(); ctx.moveTo(i * r * 0.11 - 3, r * 0.32 - r * 0.2 * open); ctx.lineTo(i * r * 0.11 + 3, r * 0.32 - r * 0.2 * open); ctx.lineTo(i * r * 0.11, r * 0.32 - r * 0.2 * open + 7); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
+  if (e.flash > 0) { bodyPath(e); ctx.fillStyle = 'rgba(255,255,255,' + Math.min(1, e.flash * 0.9) + ')'; ctx.fill(); }
+  // глаза
+  ctx.globalCompositeOperation = 'lighter';
+  for (const q of eyesOf(e)) {
+    const bl = e.age % 3.1 < 0.12 ? 0.2 : 1;
+    ctx.globalAlpha = 0.95 * bl; ctx.drawImage(SPR.eye, q[0] - q[2] * 1.7, q[1] - q[2] * 1.7, q[2] * 3.4, q[2] * 3.4);
+    ctx.globalAlpha = bl; ctx.fillStyle = '#fff'; ctx.fillRect(q[0] - q[2] * 0.14, q[1] - q[2] * 0.14, q[2] * 0.28, q[2] * 0.28);
+  }
+  if (e.type === 'weaver' && e.y >= L.H * 0.3) {   // заряд сгустка
+    const ch = clamp(1 - e.fireT / 3, 0, 1);
+    ctx.globalAlpha = 0.4 + ch * 0.6; ctx.drawImage(SPR.pink, -r * 0.5 - ch * 4, r * 0.35 - ch * 4, r + ch * 8, r + ch * 8);
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.restore();
+  // заморозка: ледяная корка с бликом
+  if (e.frost > 0.02) {
+    const k = e.frost;
+    ctx.save(); ctx.translate(x, y); ctx.globalAlpha = k;
+    bodyPath(e); ctx.fillStyle = 'rgba(120,205,255,0.5)'; ctx.fill();
+    const rr = r * 1.38;
+    ctx.beginPath();
+    for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + e.seed, q = i % 2 ? rr * 0.95 : rr * 1.12; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q * 0.95); }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(170,232,255,0.3)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(236,252,255,0.95)'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-rr * 0.6, -rr * 0.45); ctx.lineTo(-rr * 0.25, -rr * 0.75); ctx.moveTo(-rr * 0.7, -rr * 0.1); ctx.lineTo(-rr * 0.55, -rr * 0.25); ctx.stroke();
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k * 0.6; ctx.drawImage(SPR.ice, -rr * 1.5, -rr * 1.5, rr * 3, rr * 3);
+    ctx.restore();
+  }
+  // вихрь: закрутка вокруг врага
+  if (e.vort > 0) {
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) { const a = T * 9 + i * TAU / 3 + e.seed, rr = r * 1.4; ctx.globalAlpha = 0.8; ctx.drawImage(SPR.violet, x + Math.cos(a) * rr - 4, y + Math.sin(a) * rr * 0.6 - 4, 8, 8); }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  }
+  // щит босса
+  if (e.type === 'boss' && e.shield) {
+    const rgb = ELEM_RGB[e.shieldElem], rr = r + 16 + Math.sin(T * 3) * 2;
+    ctx.save(); ctx.translate(x, y); ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = rgba(rgb, 0.12); ctx.beginPath(); ctx.arc(0, 0, rr, 0, TAU); ctx.fill();
+    ctx.strokeStyle = rgba(rgb, 0.9); ctx.lineWidth = 3; ctx.setLineDash([16, 9]); ctx.lineDashOffset = -T * 30; ctx.beginPath(); ctx.arc(0, 0, rr, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]); ctx.strokeStyle = rgba(rgb, 0.35); ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(0, 0, rr, 0, TAU); ctx.stroke();
+    ctx.restore(); ctx.globalCompositeOperation = 'source-over';
+    // подсказка: какую руну нарисовать
+    const by = y - r - 40;
+    ctx.fillStyle = 'rgba(12,6,28,0.8)'; ctx.beginPath(); ctx.arc(x, by, 17, 0, TAU); ctx.fill();
+    ctx.strokeStyle = rgba(rgb, 0.95); ctx.lineWidth = 1.6; ctx.stroke();
+    drawGlyph(ctx, e.shieldElem, x, by, 17, RUNE[e.shieldElem].c, 2.2, 1);
+    const left = 6 - e.shieldT;
+    ctx.strokeStyle = rgba(rgb, 0.9); ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(x, by, 20.5, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(left / 6, 0, 1)); ctx.stroke();
+  }
+  // полоска здоровья
+  if (e.hp < e.maxHp - 0.01 || e.type === 'boss' || e.type === 'golem') {
+    const w = e.type === 'boss' ? 110 : Math.max(22, r * 1.9), hh = e.type === 'boss' ? 6 : 3.2, by = y + r + (e.type === 'boss' ? 22 : 7);
+    ctx.fillStyle = 'rgba(8,4,18,0.8)'; ctx.fillRect(x - w / 2 - 1, by - 1, w + 2, hh + 2);
+    const f = clamp(e.hp / e.maxHp, 0, 1);
+    ctx.fillStyle = f > 0.5 ? '#ff4f8b' : '#ff8a3a'; ctx.fillRect(x - w / 2, by, w * f, hh);
+  }
+}
+function drawShots() {
+  ctx.globalCompositeOperation = 'lighter';
+  for (const s of G.shots) {
+    glow(SPR.purple, s.x, s.y, 44, 0.9); glow(SPR.pink, s.x, s.y, 26, 1); glow(SPR.white, s.x, s.y, 11, 1);
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
+function drawGems() {
+  ctx.globalCompositeOperation = 'lighter';
+  for (const g of G.gems) {
+    if (g.age < 0) continue;
+    const s = 11 + Math.sin(g.seed * 8) * 1.5;
+    glow(SPR.mana, g.x, g.y, s * 2.6, 0.75);
+    ctx.globalAlpha = 1; ctx.fillStyle = '#e8fbff';
+    ctx.beginPath(); ctx.moveTo(g.x, g.y - s * 0.5); ctx.lineTo(g.x + s * 0.3, g.y); ctx.lineTo(g.x, g.y + s * 0.5); ctx.lineTo(g.x - s * 0.3, g.y); ctx.closePath(); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
+
+// ---------- ЭФФЕКТЫ ----------
+function drawVortex(f) {
+  const open = easeOutCubic(clamp(f.t / 0.25, 0, 1)), fadeOut = clamp((f.dur - f.t) / 0.35, 0, 1);
+  const Rr = f.r * open, al = fadeOut;
+  const sprs = f.fiery ? [SPR.yellow, SPR.orange, SPR.red] : [SPR.white, SPR.violet, SPR.purple];
+  ctx.globalCompositeOperation = 'lighter';
+  glow(f.fiery ? SPR.orange : SPR.violet, f.x, f.y, Rr * 2.5, 0.38 * al);
+  glow(f.fiery ? SPR.yellow : SPR.white, f.x, f.y, Rr * 0.5, 0.5 * al);
+  const arms = 3, per = pcLow(54);
+  for (let a = 0; a < arms; a++) {
+    for (let j = 0; j < per; j++) {
+      const u = j / per, ang = f.rot + a * TAU / arms + u * 5.4, rr = Rr * (0.06 + 0.94 * Math.pow(u, 0.85));
+      const sz = (5 + 11 * u) * (f.fiery ? 1.25 : 1);
+      ctx.globalAlpha = (0.2 + 0.55 * (1 - u * 0.5)) * al;
+      ctx.drawImage(sprs[Math.min(2, (u * 3) | 0)], f.x + Math.cos(ang) * rr - sz / 2, f.y + Math.sin(ang) * rr * 0.92 - sz / 2, sz, sz);
+    }
+  }
+  // вращающееся кольцо-«искажение»
+  ctx.lineWidth = 2.4; ctx.strokeStyle = f.fiery ? 'rgba(255,170,70,1)' : 'rgba(205,180,255,1)';
+  for (let i = 0; i < 2; i++) {
+    ctx.globalAlpha = (0.55 - i * 0.2) * al; ctx.setLineDash([20 + i * 10, 14 + i * 6]); ctx.lineDashOffset = f.rot * (30 + i * 20) * (i ? -1 : 1);
+    ctx.beginPath(); ctx.ellipse(f.x, f.y, Rr * (1 - i * 0.14), Rr * (1 - i * 0.14) * 0.92, 0, 0, TAU); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
+function pcLow(n) { return Math.max(18, Math.round(n * (0.5 + 0.5 * Q.p))); }
+function drawBolt(f) {
+  const al = clamp(1 - f.t / f.dur, 0, 1) * (0.75 + 0.25 * Math.random());
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const p of f.paths) {
+    const pts = p.pts;
+    ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.strokeStyle = 'rgb(80,170,255)'; ctx.globalAlpha = 0.28 * al; ctx.lineWidth = 13 * p.w; ctx.stroke();
+    ctx.strokeStyle = 'rgb(159,232,255)'; ctx.globalAlpha = 0.7 * al; ctx.lineWidth = 5.2 * p.w; ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.globalAlpha = al; ctx.lineWidth = 2.1 * p.w; ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
+function drawBeamFx(f) {
+  const t = f.t, open = easeOutCubic(clamp(t / 0.1, 0, 1)), al = t < 0.3 ? 1 : clamp(1 - (t - 0.3) / (f.dur - 0.3), 0, 1);
+  const w = f.w * open;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = al * 0.95; ctx.drawImage(BEAMCOL, f.x - w * 1.25, 0, w * 2.5, L.H);
+  ctx.globalAlpha = al * 0.95; ctx.fillStyle = '#fffbe8'; ctx.fillRect(f.x - w * 0.09, 0, w * 0.18, L.H);
+  ctx.globalAlpha = al * 0.3; ctx.fillStyle = '#ffd96a'; ctx.fillRect(f.x - w * 0.5, 0, w, L.H);
+  ctx.globalAlpha = al * 0.9; ctx.drawImage(SPR.beam, f.x - w * 2.2, L.H * 0.78 - w * 2.2, w * 4.4, w * 4.4);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
+function drawRayFx(f) {
+  if (f.t < f.delay) return;
+  const t = f.t - f.delay, open = easeOutCubic(clamp(t / 0.1, 0, 1)), al = clamp(1 - t / (f.dur - f.delay), 0, 1);
+  const h = f.h * open, x0 = Math.min(f.x0, f.x1), x1 = Math.max(f.x0, f.x1);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.save(); ctx.translate(x0, f.y); ctx.scale(1, 1);
+  ctx.globalAlpha = al * 0.9;
+  ctx.save(); ctx.translate(0, 0); ctx.rotate(0);
+  const g = ctx.createLinearGradient(0, -h, 0, h);
+  g.addColorStop(0, 'rgba(255,243,176,0)'); g.addColorStop(0.5, 'rgba(255,255,240,1)'); g.addColorStop(1, 'rgba(255,243,176,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, -h, x1 - x0, h * 2);
+  ctx.restore(); ctx.restore();
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
+function drawIceFx(f) {
+  const t = f.t, len = f.x1 - f.x0, front = clamp(t / 0.22, 0, 1), al = t < 0.7 ? 1 : clamp(1 - (t - 0.7) / (f.dur - 0.7), 0, 1);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.9 * al; ctx.drawImage(ICEBAND, f.x0, f.y - 34, len * front, 68);
+  // фронт волны
+  glow(SPR.ice, f.x0 + len * front, f.y, 60, 0.9 * (1 - clamp((t - 0.22) / 0.2, 0, 1)));
+  ctx.globalCompositeOperation = 'source-over';
+  for (const s of f.spikes) {
+    const k = clamp((t - s.d) / 0.2, 0, 1);
+    if (k <= 0) continue;
+    const g = easeOutBack(k), h = s.h * g, y0 = f.y + s.dy + 14;
+    ctx.globalAlpha = al;
+    ctx.beginPath(); ctx.moveTo(s.x - s.w, y0); ctx.lineTo(s.x + s.side * h, y0 - h); ctx.lineTo(s.x + s.w, y0); ctx.closePath();
+    ctx.fillStyle = 'rgba(176,230,255,0.82)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(240,252,255,0.95)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(s.x - s.w * 0.1, y0); ctx.lineTo(s.x + s.side * h, y0 - h); ctx.lineTo(s.x + s.w * 0.7, y0); ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+function drawCastFx(f) {
+  const t = f.t;
+  const q = t < f.hold ? 0 : clamp((t - f.hold) / f.shrink, 0, 1);
+  const sc = 1 - easeOutCubic(q) * 0.97;
+  const rn = RUNE[f.name];
+  const pts = f.pts.map(p => ({ x: f.cx + (p.x - f.cx) * sc, y: f.cy + (p.y - f.cy) * sc }));
+  const pulse = 1 + (t < f.hold ? Math.sin(t / f.hold * Math.PI) * 0.06 : 0);
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const al = 1 - q * 0.4;
+  ctx.strokeStyle = rn.c; ctx.globalAlpha = 0.3 * al; ctx.lineWidth = 15 * sc * pulse + 2; strokePolyline(ctx, pts);
+  ctx.globalAlpha = 0.75 * al; ctx.lineWidth = 7 * sc * pulse + 1; strokePolyline(ctx, pts);
+  ctx.strokeStyle = rn.c2; ctx.globalAlpha = al; ctx.lineWidth = 3 * sc * pulse + 0.6; strokePolyline(ctx, pts);
+  glow(SPR[f.name === 'fire' ? 'orange' : f.name === 'lightning' ? 'cyan' : f.name === 'ice' ? 'ice' : f.name === 'vortex' ? 'violet' : 'beam'], f.cx, f.cy, 30 + 70 * q, 0.5 + 0.5 * q);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
+function drawFx(layer) {
+  for (const f of G.fx) {
+    switch (f.kind) {
+      case 'mark':
+        if (layer === 0) { const a = (1 - f.t / f.dur); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * 0.7; ctx.drawImage(SPR.orange, f.x - f.r, f.y - f.r * 0.45, f.r * 2, f.r * 0.9); ctx.globalAlpha = a * 0.5; ctx.drawImage(SPR.yellow, f.x - f.r * 0.5, f.y - f.r * 0.22, f.r, f.r * 0.44); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+        break;
+      case 'vortex': if (layer === 0) drawVortex(f); break;
+      case 'ice': if (layer === 1) drawIceFx(f); break;
+      case 'fireball':
+        if (layer === 2) { ctx.globalCompositeOperation = 'lighter'; glow(SPR.orange, f.x, f.y, 120, 0.85); glow(SPR.yellow, f.x, f.y, 66, 1); glow(SPR.white, f.x, f.y, 30, 1); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+        break;
+      case 'bolt': if (layer === 2) drawBolt(f); break;
+      case 'beam': if (layer === 2) drawBeamFx(f); break;
+      case 'ray': if (layer === 2) drawRayFx(f); break;
+      case 'cast': if (layer === 2) drawCastFx(f); break;
+      case 'ring':
+        if (layer === 2) {
+          const p = clamp(f.t / f.dur, 0, 1), r = lerp(f.r0, f.r1, easeOutCubic(p));
+          ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = rgba(f.c, 1);
+          ctx.globalAlpha = (1 - p) * 0.85; ctx.lineWidth = f.lw * (1 - p * 0.7); ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.stroke();
+          ctx.globalAlpha = (1 - p) * 0.3; ctx.lineWidth = f.lw * 2.6 * (1 - p * 0.7); ctx.stroke();
+          ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        }
+        break;
+      case 'flash':
+        if (layer === 2) {
+          const p = clamp(f.t / f.dur, 0, 1), s = lerp(f.s0, f.s1, easeOutCubic(p));
+          ctx.globalCompositeOperation = 'lighter'; glow(f.spr, f.x, f.y, s, f.a * Math.pow(1 - p, 1.4));
+          ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        }
+        break;
+    }
+  }
+}
+
+// ---------- мировой слой ----------
+const sortBuf = [];
+function drawWorld() {
+  // светлячки и руны-пылинки
+  ctx.globalCompositeOperation = 'lighter';
+  for (const d of BG.dust) {
+    const a = 0.25 + 0.35 * Math.sin(d.ph * 1.7);
+    if (d.glyph >= 0) {
+      ctx.globalAlpha = Math.max(0, a * 0.8); ctx.strokeStyle = '#c8b4ff'; ctx.lineWidth = 0.7;
+      const s = d.s * 1.5; ctx.beginPath();
+      if (d.glyph === 0) { ctx.moveTo(d.x, d.y - s * 1.4); ctx.lineTo(d.x, d.y + s * 1.4); ctx.moveTo(d.x, d.y - s * 0.4); ctx.lineTo(d.x + s, d.y - s * 1.1); }
+      else if (d.glyph === 1) { ctx.moveTo(d.x - s, d.y - s); ctx.lineTo(d.x + s, d.y); ctx.lineTo(d.x - s, d.y + s); }
+      else if (d.glyph === 2) { ctx.moveTo(d.x - s, d.y + s); ctx.lineTo(d.x, d.y - s); ctx.lineTo(d.x + s, d.y + s); }
+      else { ctx.moveTo(d.x - s, d.y - s); ctx.lineTo(d.x + s, d.y + s); ctx.moveTo(d.x + s, d.y - s); ctx.lineTo(d.x - s, d.y + s); }
+      ctx.stroke();
+    } else { ctx.globalAlpha = Math.max(0, a); ctx.drawImage(SPR.yellow, d.x - d.s * 1.6, d.y - d.s * 1.6, d.s * 3.2, d.s * 3.2); }
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  drawTower();
+  drawFx(0);
+  // враги: сортировка по y
+  sortBuf.length = 0; for (const e of G.enemies) sortBuf.push(e);
+  sortBuf.sort((a, b) => a.y - b.y);
+  for (const e of sortBuf) drawEnemy(e);
+  drawFx(1);
+  drawShots(); drawGems();
+  drawParticles(false);
+  drawShards();
+  ctx.globalCompositeOperation = 'lighter'; drawParticles(true); ctx.globalCompositeOperation = 'source-over';
+  drawFx(2);
+  drawStrokeLayer();
+  // призрачная руна обучения / подсказка по иконке
+  drawGhosts();
+  drawTexts();
+}
+function drawGhosts() {
+  if (G.screen !== 'play' || G.demo) return;
+  if (G.hint && G.hint.tut && !G.castedOnce && (G.phase === 'intro' || G.phase === 'combat')) {
+    let gx = CX, gy = L.H * 0.3;
+    const te = G.enemies.find(e => e.tut && !e.dead);
+    if (te) { gx = te.x; gy = Math.max(110, te.y); }
+    if (te || G.phase === 'intro') drawGhost(ctx, 'fire', gx, gy, 96, T, 0.95, 5.5);
+  }
+  if (G.runeHint) {
+    const h = G.runeHint; h.t += 1 / 60;
+    if (h.t > 3.2) G.runeHint = null; else drawGhost(ctx, h.name, CX, L.H * 0.42, 120, h.t, 0.95, 5.5);
+  }
+}
+
+// ---------- экранные слои ----------
+function fmt(n) { return String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+function rrect(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+const hudHit = [];   // области иконок рун для тапов
+function drawHud() {
+  hudHit.length = 0;
+  const cw = L.cw, ch = L.ch, st = L.safeT;
+  if (G.demo || G.screen === 'menu') return;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
+  // очки
+  ctx.font = '800 26px ' + FONT;
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(7,5,18,0.85)'; ctx.strokeText(fmt(G.score), 14, st + 34);
+  ctx.fillStyle = PAL.ui; ctx.fillText(fmt(G.score), 14, st + 34);
+  if (G.mult > 1 && G.comboShow > 0) {
+    const sc = 1 + Math.max(0, G.comboShow - 1.3) * 1.2;
+    ctx.save(); ctx.translate(14, st + 60); ctx.scale(sc, sc);
+    ctx.font = '900 22px ' + FONT; ctx.fillStyle = '#ffb35a'; ctx.strokeStyle = 'rgba(7,5,18,0.85)'; ctx.lineWidth = 4;
+    const s = '×' + G.mult + ' комбо'; ctx.strokeText(s, 0, 0); ctx.fillText(s, 0, 0);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,170,70,0.9)'; ctx.fillRect(14, st + 66, 90 * clamp(G.comboShow / 1.5, 0, 1), 3);
+  }
+  // волна
+  if (G.wave > 0) {
+    ctx.textAlign = 'center'; ctx.font = '800 15px ' + FONT;
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(7,5,18,0.85)'; const wt = 'ВОЛНА ' + G.wave; ctx.strokeText(wt, cw / 2 - 6, st + 24);
+    ctx.fillStyle = PAL.ui2; ctx.fillText(wt, cw / 2 - 6, st + 24);
+    const total = Math.max(1, G.waveTotal || 1), left = waveLeft();
+    const p = G.phase === 'clear' ? 1 : clamp(1 - left / total, 0, 1);
+    ctx.fillStyle = 'rgba(40,24,90,0.8)'; rrect(cw / 2 - 51, st + 31, 90, 5, 2.5); ctx.fill();
+    ctx.fillStyle = '#b388ff'; if (p > 0.02) { rrect(cw / 2 - 51, st + 31, 90 * p, 5, 2.5); ctx.fill(); }
+  }
+  // нижняя панель
+  const py = L.panelTop;
+  const pg = ctx.createLinearGradient(0, py, 0, ch); pg.addColorStop(0, 'rgba(20,11,48,0.96)'); pg.addColorStop(1, 'rgba(7,5,18,0.99)');
+  ctx.fillStyle = pg; ctx.fillRect(0, py, cw, ch - py);
+  ctx.fillStyle = 'rgba(179,136,255,0.55)'; ctx.fillRect(0, py, cw, 1.2);
+  ctx.globalCompositeOperation = 'lighter';
+  const tg = ctx.createLinearGradient(0, py - 14, 0, py); tg.addColorStop(0, 'rgba(138,43,226,0)'); tg.addColorStop(1, 'rgba(138,43,226,0.35)');
+  ctx.fillStyle = tg; ctx.fillRect(0, py - 14, cw, 14); ctx.globalCompositeOperation = 'source-over';
+  // полоски HP и маны
+  const bw = cw / 2 - 20, bh = 17, by = py + 9;
+  function bar(x, v, c0, c1, label, flash) {
+    ctx.fillStyle = 'rgba(8,4,20,0.9)'; rrect(x, by, bw, bh, 8); ctx.fill();
+    const f = clamp(v / 100, 0, 1);
+    if (f > 0.01) {
+      const g = ctx.createLinearGradient(x, 0, x + bw, 0); g.addColorStop(0, c0); g.addColorStop(1, c1);
+      ctx.save(); rrect(x, by, bw, bh, 8); ctx.clip(); ctx.fillStyle = g; ctx.fillRect(x, by, bw * f, bh);
+      ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(x, by, bw * f, bh * 0.42); ctx.restore();
+    }
+    ctx.strokeStyle = flash > 0 ? 'rgba(255,90,110,' + (0.4 + flash * 0.6) + ')' : 'rgba(179,136,255,0.45)'; ctx.lineWidth = flash > 0 ? 2 : 1; rrect(x, by, bw, bh, 8); ctx.stroke();
+    ctx.textAlign = 'left'; ctx.font = '800 14px ' + FONT; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(7,5,18,0.7)'; ctx.lineWidth = 3;
+    ctx.strokeText(label, x + 9, by + 13); ctx.fillText(label, x + 9, by + 13);
+  }
+  bar(14, G.towerHp, '#ff3b6b', '#ff8a5a', 'Башня ' + Math.ceil(G.towerHp), G.hurt);
+  bar(cw / 2 + 6, G.mana, '#3a7bff', '#6ee7ff', 'Мана ' + Math.floor(G.mana), G.manaFlash);
+  // иконки рун
+  const open = RUNES.filter(isUnlocked);
+  const iw = 52, ih = 46, gap = 9, tot = open.length * iw + (open.length - 1) * gap;
+  let ix = (cw - tot) / 2; const iy = by + bh + 7;
+  for (const n of open) {
+    const rn = RUNE[n], cost = runeCost(n), can = G.mana >= cost;
+    ctx.globalAlpha = can ? 1 : 0.42;
+    ctx.fillStyle = 'rgba(28,14,66,0.92)'; rrect(ix, iy, iw, ih, 12); ctx.fill();
+    ctx.strokeStyle = can ? rn.c : 'rgba(150,130,200,0.7)'; ctx.lineWidth = can ? 1.8 : 1.2; rrect(ix, iy, iw, ih, 12); ctx.stroke();
+    if (can) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.18 + 0.1 * Math.sin(T * 3 + n.length); ctx.fillStyle = rn.c; rrect(ix, iy, iw, ih, 12); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+    drawGlyph(ctx, n, ix + iw / 2, iy + 17, 20, can ? rn.c2 : '#a99ccf', 2.4, can ? 1 : 0.8);
+    ctx.textAlign = 'center'; ctx.font = '800 14px ' + FONT; ctx.fillStyle = can ? PAL.ui : '#a99ccf';
+    ctx.fillText(String(cost), ix + iw / 2, iy + ih - 5);
+    ctx.globalAlpha = 1;
+    hudHit.push({ name: n, x: ix, y: iy, w: iw, h: ih });
+    ix += iw + gap;
+  }
+  ctx.textAlign = 'center';
+}
+function drawBannerAndHints() {
+  if (G.screen === 'menu' || G.demo) return;
+  const cw = L.cw, st = L.safeT;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  const b = G.banner;
+  if (b && G.screen === 'play') {
+    const p = b.t / b.dur;
+    const a = b.clear ? clamp(Math.sin(p * Math.PI) * 1.6, 0, 1) : p < 0.12 ? p / 0.12 : p > 0.75 ? (1 - p) / 0.25 : 1;
+    const sc = b.clear ? 1 : p < 0.2 ? 0.7 + 0.3 * easeOutBack(p / 0.2) : 1 + (p - 0.2) * 0.06;
+    const cy = L.oy + L.H * 0.31 * L.scale;
+    ctx.save(); ctx.translate(cw / 2, cy); ctx.scale(sc, sc); ctx.globalAlpha = clamp(a, 0, 1);
+    const size = b.clear ? 30 : 58;
+    ctx.font = '900 ' + size + 'px ' + FONT;
+    ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(20,6,40,0.9)'; ctx.lineJoin = 'round'; ctx.strokeText(b.text, 0, 0);
+    const g = ctx.createLinearGradient(0, -size, 0, 6); g.addColorStop(0, '#ffffff'); g.addColorStop(1, b.boss ? '#ff6b8f' : b.clear ? '#a3ffcb' : '#c4a8ff');
+    ctx.fillStyle = g; ctx.fillText(b.text, 0, 0);
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = clamp(a, 0, 1) * 0.5; ctx.strokeStyle = b.boss ? '#ff3b6b' : '#b388ff'; ctx.lineWidth = 2; ctx.strokeText(b.text, 0, 0);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = clamp(a, 0, 1);
+    if (b.sub) { ctx.font = '700 18px ' + FONT; ctx.fillStyle = b.boss ? '#ffb0c4' : PAL.ui2; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,6,40,0.85)'; ctx.strokeText(b.sub, 0, 34); ctx.fillText(b.sub, 0, 34); }
+    ctx.restore();
+  }
+  const h = G.hint;
+  if (h && G.screen === 'play') {
+    const a = h.dur > 9000 ? 1 : clamp(Math.min(h.t / 0.3, (h.dur - h.t) / 0.4), 0, 1);
+    const y = st + 82;
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.font = '800 ' + (h.tut ? 20 : 19) + 'px ' + FONT;
+    const w = Math.min(cw - 24, ctx.measureText(h.text).width + 36), hh = h.sub ? 58 : 38;
+    ctx.fillStyle = 'rgba(22,10,52,0.78)'; rrect(cw / 2 - w / 2, y - 26, w, hh, 14); ctx.fill();
+    ctx.strokeStyle = 'rgba(179,136,255,0.7)'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.fillText(h.text, cw / 2, y);
+    if (h.sub) { ctx.font = '600 14px ' + FONT; ctx.fillStyle = PAL.ui2; ctx.fillText(h.sub, cw / 2, y + 22); }
+    ctx.restore();
+  }
+}
+
+// ---------- кадр ----------
+function render() {
+  const dpr = L.dpr;
+  let sx = 0, sy = 0;
+  const amp = G.shake * (reducedMotion ? 0.3 : 1);
+  if (amp > 0.05) { sx = (Math.random() * 2 - 1) * amp; sy = (Math.random() * 2 - 1) * amp; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  drawBackground(sx, sy);
+  ctx.setTransform(L.k, 0, 0, L.k, (L.ox + sx) * dpr, (L.oy + sy) * dpr);
+  drawWorld();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cw = L.cw, ch = L.ch;
+  // вспышки и тонировка
+  if (G.flashW > 0.01) { ctx.globalAlpha = G.flashW * (reducedMotion ? 0.4 : 1); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, L.panelTop); ctx.globalAlpha = 1; }
+  if (G.hurt > 0.02) {
+    const g = ctx.createRadialGradient(cw / 2, L.panelTop * 0.7, Math.min(cw, ch) * 0.3, cw / 2, L.panelTop * 0.7, Math.hypot(cw, ch) * 0.65);
+    g.addColorStop(0, 'rgba(255,40,80,0)'); g.addColorStop(1, 'rgba(255,40,80,' + (G.hurt * 0.4) + ')');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+  }
+  // замедление времени: тёмная виньетка с холодным оттенком
+  ctx.globalAlpha = 0.55 + (G.slowT > 0 ? 0.35 : 0); ctx.drawImage(BG.vign, 0, 0, cw, ch); ctx.globalAlpha = 1;
+  if (G.screen === 'gameover') {
+    ctx.fillStyle = 'rgba(5,3,12,' + clamp(G.over.t * 0.55, 0, 0.78) + ')'; ctx.fillRect(0, 0, cw, ch);
+  }
+  // хроматическая «двоящаяся» вспышка реакции
+  if (G.chroma > 0) {
+    G.chroma--;
+    if (chA.width !== cv.width || chA.height !== cv.height) { chA.width = chB.width = cv.width; chA.height = chB.height = cv.height; }
+    const a = chA.getContext('2d'), b = chB.getContext('2d');
+    a.globalCompositeOperation = 'copy'; a.drawImage(cv, 0, 0); a.globalCompositeOperation = 'multiply'; a.fillStyle = 'rgb(255,50,90)'; a.fillRect(0, 0, chA.width, chA.height);
+    b.globalCompositeOperation = 'copy'; b.drawImage(cv, 0, 0); b.globalCompositeOperation = 'multiply'; b.fillStyle = 'rgb(40,200,255)'; b.fillRect(0, 0, chB.width, chB.height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5;
+    const d = (3 + G.chroma) * dpr; ctx.drawImage(chA, -d, 0); ctx.drawImage(chB, d, 0);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  drawHud();
+  drawBannerAndHints();
+}
+// ============================================================================
+//  ВВОД, ЭКРАНЫ, ГЛАВНЫЙ ЦИКЛ, ХУКИ ДЛЯ АВТОТЕСТА
+// ============================================================================
+const S = { down: false, id: -1, pts: [], len: 0, lastX: 0, lastY: 0, lastT: 0 };
+const el = { menu: $('menu'), pause: $('pause'), bless: $('bless'), newrune: $('newrune'), over: $('over'),
+  btnPause: $('btnPause'), btnSound: $('btnSound'), cards: $('cards'), nrCanvas: $('nrCanvas') };
+const nctx = el.nrCanvas.getContext('2d');
+let uiLock = 0;       // защита от случайных тапов сразу после смены экрана (мс, performance.now)
+
+function pathLenW(p) { let d = 0; for (let i = 1; i < p.length; i++) d += hyp(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y); return d; }
+function bboxW(p) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of p) { if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; } return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 }; }
+
+// ---------- синхронизация DOM с состоянием ----------
+function syncUi() {
+  const sc = G.screen;
+  el.menu.classList.toggle('show', sc === 'menu');
+  el.pause.classList.toggle('show', sc === 'paused');
+  el.bless.classList.toggle('show', sc === 'blessing');
+  el.newrune.classList.toggle('show', sc === 'newrune');
+  el.over.classList.toggle('show', sc === 'gameover' && !!G.over.shown);
+  el.btnPause.style.display = (sc === 'play') ? 'flex' : 'none';
+  document.body.classList.toggle('muted', !prefs.sound);
+  $('pbSound').textContent = 'Звук: ' + (prefs.sound ? 'вкл' : 'выкл');
+  const b = prefs.best;
+  $('menuRec').innerHTML = b.score > 0 ? 'Рекорд: <b>' + fmt(b.score) + '</b> · лучшая волна: <b>' + b.wave + '</b>' : 'Продержись как можно дольше!';
+}
+function lockUi(ms) { uiLock = performance.now() + (ms || 350); }
+function uiReady() { return performance.now() >= uiLock; }
+
+// ---------- переходы ----------
+function showMenu() {
+  resetGame(true);
+  Snd.strokeEnd(); S.down = false; S.pts.length = 0;
+  syncUi();
+}
+function startGame() {
+  Snd.unlock();
+  resetGame(false);
+  G.screen = 'play';
+  S.down = false; S.pts.length = 0; demo.cur = null; demo.steps.length = 0; G.demoStroke = null;
+  beginWave(1);
+  syncUi(); lockUi(250);
+  Snd.S.ui();
+}
+function pauseGame() {
+  if (G.screen !== 'play') return false;
+  endStroke(true);
+  G.screen = 'paused'; syncUi(); Snd.S.ui();
+  return true;
+}
+function resumeGame() {
+  if (G.screen !== 'paused') return false;
+  G.screen = 'play'; syncUi(); lockUi(200); return true;
+}
+function openBlessing() {
+  G.screen = 'blessing'; G.offer = pickOffer();
+  el.cards.innerHTML = '';
+  G.offer.forEach((bi, i) => {
+    const b = BLESSINGS[bi];
+    const d = document.createElement('button');
+    d.className = 'card'; d.type = 'button';
+    d.innerHTML = '<div class="ic"><svg viewBox="0 0 24 24" style="stroke:' + b.col + '"><path d="' + b.icon + '"/></svg></div><div><b>' + b.title + '</b><span>' + b.desc + '</span></div>';
+    d.addEventListener('click', () => pickBlessing(i));
+    el.cards.appendChild(d);
+  });
+  G.selCard = 0; markCard();
+  syncUi(); lockUi(500);
+}
+function markCard() { [...el.cards.children].forEach((c, i) => c.classList.toggle('sel', i === G.selCard && G.kbd)); }
+function pickBlessing(i) {
+  if (G.screen !== 'blessing' || !G.offer[i] && G.offer[i] !== 0) return false;
+  applyBlessing(BLESSINGS[G.offer[i]].id);
+  Snd.S.card(); vibrate(15);
+  beginWave(G.wave + 1);
+  syncUi();
+  return true;
+}
+function openNewRune(name) {
+  G.screen = 'newrune'; G.newRune = name;
+  const r = RUNE[name];
+  $('nrName').textContent = r.title; $('nrName').style.color = r.c;
+  $('nrDesc').textContent = r.desc + ' Рисуй: ' + r.gesture + '.';
+  $('nrCost').textContent = 'Мана: ' + r.cost;
+  syncUi(); lockUi(450); Snd.S.newRune();
+}
+function closeNewRune() {
+  if (G.screen !== 'newrune') return false;
+  G.newRune = null; startIntro(); syncUi(); lockUi(200); Snd.S.ui(); return true;
+}
+function showGameOver() {
+  G.over.shown = true;
+  const o = G.over;
+  $('ovScore').textContent = fmt(o.score);
+  $('ovWave').textContent = G.wave; $('ovKills').textContent = G.kills;
+  $('ovBest').textContent = fmt(prefs.best.score); $('ovBestWave').textContent = prefs.best.wave;
+  const br = G.stats.bestReaction;
+  $('ovReact').textContent = br ? REACT[br].name.replace('!', '') + ' · ×' + (G.stats.reactions[br] || 1) : '—';
+  $('newrec').classList.toggle('show', !!o.newRec);
+  const tap = $('ovTap'); tap.classList.add('wait'); o.ready = false;
+  setTimeout(() => { tap.classList.remove('wait'); o.ready = true; }, 750);
+  o.shownAt = performance.now();
+  if (o.newRec) Snd.S.record();
+  syncUi();
+}
+
+// ---------- росчерк ----------
+function showRuneHint(name) {
+  G.runeHint = { name, t: 0 };
+  const r = RUNE[name];
+  addText(CX, L.H * 0.42 + 92, r.title + ' — ' + r.gesture, r.c2, 16, 0, 2.8, 0);
+  Snd.S.ui();
+}
+function addStrokePoint(px, py, t) {
+  const w = toWorld(px, py);
+  const n = S.pts.length;
+  if (n) {
+    const d = hyp(w.x - S.pts[n - 1].x, w.y - S.pts[n - 1].y);
+    if (d < 1.6 / L.scale) return;
+    S.len += d;
+    const dt = Math.max(1, t - S.lastT) / 1000, sp = hyp(px - S.lastX, py - S.lastY) / dt;
+    Snd.strokeMove(sp);
+    const k = Math.min(3, 1 + (sp / 700) | 0);
+    for (let i = 0; i < k && Math.random() < Q.p; i++) emit(w.x, w.y, rnd(-35, 35), rnd(-10, 55), rnd(0.25, 0.55), rnd(6, 12), 1.5, R.PURPLE, 200, 2, 0.9);
+  }
+  S.pts.push(w); S.lastX = px; S.lastY = py; S.lastT = t;
+  if (S.pts.length > 400) S.pts.splice(1, 1);
+}
+function onDown(e) {
+  Snd.unlock();
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const r = cv.getBoundingClientRect();
+  const px = e.clientX - r.left, py = e.clientY - r.top;
+  V.px = px / L.cw;
+  if (G.screen !== 'play' || S.down) return;
+  if (py >= L.panelTop) {
+    for (const h of hudHit) if (px >= h.x && px <= h.x + h.w && py >= h.y - 4 && py <= h.y + h.h + 4) { showRuneHint(h.name); return; }
+    return;
+  }
+  S.down = true; S.id = e.pointerId; S.pts.length = 0; S.len = 0;
+  try { cv.setPointerCapture(e.pointerId); } catch (er) { /* ничего */ }
+  S.lastX = px; S.lastY = py; S.lastT = e.timeStamp;
+  addStrokePoint(px, py, e.timeStamp);
+  Snd.strokeStart();
+  e.preventDefault();
+}
+function onMove(e) {
+  const r = cv.getBoundingClientRect();
+  V.px = (e.clientX - r.left) / L.cw;
+  if (!S.down || e.pointerId !== S.id) return;
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+  if (evs && evs.length) for (const c of evs) addStrokePoint(c.clientX - r.left, c.clientY - r.top, c.timeStamp);
+  else addStrokePoint(e.clientX - r.left, e.clientY - r.top, e.timeStamp);
+  e.preventDefault();
+}
+function onUp(e) {
+  if (!S.down || e.pointerId !== S.id) return;
+  const r = cv.getBoundingClientRect();
+  addStrokePoint(e.clientX - r.left, e.clientY - r.top, e.timeStamp);
+  endStroke(false);
+}
+function addFade(pts, rn, dur) { if (pts.length > 1) G.fx.push({ kind: 'fade', pts, t: 0, dur: dur || 0.2, halo: rn ? rn.c : 'rgba(170,170,200,1)', core: rn ? rn.c2 : '#cfcfdf' }); }
+function endStroke(cancel) {
+  if (!S.down) return;
+  S.down = false; Snd.strokeEnd();
+  const pts = S.pts.slice(); S.pts.length = 0;
+  if (cancel || pts.length < 2) return;
+  const len = pathLenW(pts);
+  if (len < 40) {      // тап
+    addFade(pts, null, 0.12);
+    if (G.hint && G.hint.tut && !G.castedOnce) addText(clamp(pts[0].x, 90, 310), pts[0].y - 30, 'Проведи пальцем: нарисуй «^»', '#fff', 16, 0, 1.4, -30);
+    return;
+  }
+  const res = Rec.recognize(pts);
+  const bb = bboxW(pts), cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2;
+  if (!res.name) {
+    failSparks(pts, 'unknown'); Snd.S.fail(); addFade(pts, null, 0.35);
+    addText(clamp(cx, 80, 320), clamp(cy - 14, 90, L.H * 0.85), 'Не распознано', '#a99ccf', 15, 0, 0.9, -28);
+    return;
+  }
+  const name = res.name, rn = RUNE[name];
+  if (!isUnlocked(name)) { feedbackFail('locked', cx, cy, pts); addFade(pts, null, 0.3); return; }
+  const chk = checkCast(name, cx, cy, pts);
+  if (chk !== 'ok') { addFade(pts, { c: '#ff5a6a', c2: '#ffb0b8' }, 0.35); return; }
+  let w = Math.max(bb.w, 40), h = Math.max(bb.h, 36), size = Math.max(w, h);
+  if (name === 'ice') { w = Math.max(bb.w, 60); h = 0; size = w; }
+  else if (name === 'beam') { w = 0; h = clamp(bb.h, 90, 520); size = h; }
+  else if (name === 'vortex') { const rr = clamp((bb.w + bb.h) / 4, 50, 140); w = h = rr * 2; size = rr; }
+  addFade(pts, rn, 0.2);
+  startCastAnim(name, cx, cy, w, h, size);
+  vibrate(10);
+}
+
+// ---------- кнопки и оверлеи ----------
+function toggleSound() {
+  Snd.setEnabled(!prefs.sound);
+  store.set('sound', prefs.sound);
+  syncUi();
+  if (prefs.sound) { Snd.S.ui(); vibrate(10); }
+}
+function onTap(node, fn) {
+  let down = false;
+  node.addEventListener('pointerdown', e => { down = true; Snd.unlock(); });
+  node.addEventListener('pointerup', e => { if (down) { down = false; fn(e); } });
+  node.addEventListener('pointercancel', () => { down = false; });
+}
+function bindUi() {
+  cv.addEventListener('pointerdown', onDown);
+  cv.addEventListener('pointermove', onMove);
+  cv.addEventListener('pointerup', onUp);
+  cv.addEventListener('pointercancel', e => { if (S.down && e.pointerId === S.id) endStroke(true); });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  el.btnSound.addEventListener('click', e => { Snd.unlock(); toggleSound(); });
+  el.btnPause.addEventListener('click', e => { if (G.screen === 'play') pauseGame(); });
+  $('pbResume').addEventListener('click', () => resumeGame());
+  $('pbRestart').addEventListener('click', () => startGame());
+  $('pbSound').addEventListener('click', () => { Snd.unlock(); toggleSound(); });
+  onTap(el.pause, e => { if (e.target === el.pause) resumeGame(); });
+  onTap(el.menu, e => { if (G.screen === 'menu' && uiReady()) startGame(); });
+  onTap(el.newrune, e => { if (uiReady()) closeNewRune(); });
+  onTap(el.over, e => { if (G.screen === 'gameover' && G.over.ready) startGame(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (G.screen === 'play') pauseGame(); Snd.suspend(); }
+    else Snd.resume();
+  });
+  window.addEventListener('resize', () => { resize(); });
+  window.addEventListener('orientationchange', () => { setTimeout(resize, 120); });
+  window.addEventListener('keydown', onKey);
+}
+function onKey(e) {
+  Snd.unlock();
+  const k = e.key;
+  if (k === 'm' || k === 'M' || k === 'ь' || k === 'Ь') { toggleSound(); return; }
+  const confirm = k === ' ' || k === 'Enter';
+  switch (G.screen) {
+    case 'menu': if (confirm && uiReady()) { startGame(); e.preventDefault(); } break;
+    case 'paused': if (confirm || k === 'Escape' || k === 'p' || k === 'P') { resumeGame(); e.preventDefault(); } break;
+    case 'newrune': if (confirm && uiReady()) { closeNewRune(); e.preventDefault(); } break;
+    case 'gameover': if (confirm && G.over.ready) { startGame(); e.preventDefault(); } break;
+    case 'blessing':
+      G.kbd = true;
+      if (k === 'ArrowLeft' || k === 'ArrowUp') { G.selCard = (G.selCard + 2) % 3; markCard(); e.preventDefault(); }
+      else if (k === 'ArrowRight' || k === 'ArrowDown') { G.selCard = (G.selCard + 1) % 3; markCard(); e.preventDefault(); }
+      else if (confirm && uiReady()) { pickBlessing(G.selCard); e.preventDefault(); }
+      else if (k >= '1' && k <= '3' && uiReady()) { pickBlessing(+k - 1); }
+      break;
+    case 'play':
+      if (k === 'Escape' || k === 'p' || k === 'P') { pauseGame(); e.preventDefault(); }
+      else if (k >= '1' && k <= '5') {   // быстрое заклинание с клавиатуры: по ближайшему к башне врагу
+        const name = RUNES[+k - 1];
+        let t = null, bd = 1e9; for (const en of G.enemies) { const d = hyp(en.x - CX, en.y - CY); if (d < bd) { bd = d; t = en; } }
+        const x = t ? t.x : CX, y = t ? t.y : L.H * 0.4;
+        const r = checkCast(name, x, y, null);
+        if (r === 'ok') startCastAnim(name, x, y, name === 'ice' ? 200 : name === 'beam' ? 0 : 110, name === 'beam' ? 300 : name === 'ice' ? 0 : 100, name === 'ice' ? 200 : name === 'vortex' ? 80 : 100);
+      } else if (confirm) { /* пробел: ничего */ }
+      break;
+  }
+}
+
+// ---------- обновление визуальной части ----------
+function updateVisual(dt, rdt) {
+  updateParticles(dt); updateShards(dt); updateTexts(dt);
+  for (const d of BG.dust) {
+    d.x += d.vx * dt; d.y += d.vy * dt; d.ph += dt;
+    if (d.y < -10) { d.y = L.H + 6; d.x = rnd(0, WORLD_W); }
+    if (d.x < -10) d.x = WORLD_W + 8; else if (d.x > WORLD_W + 10) d.x = -8;
+  }
+  if (G.towerHp <= 35 && G.screen === 'play' && Math.random() < dt * 14) emit(CX + rnd(-8, 8), CY + 14, rnd(-8, 8), rnd(-30, -50), rnd(1.2, 2.0), 12, 36, R.SMOKE, -6, 0.8, 0.55);
+  // для рекорда — салют
+  if (G.screen === 'gameover' && G.over.shown && G.over.newRec) {
+    G.over.fw = (G.over.fw || 0) - dt;
+    if (G.over.fw <= 0) {
+      G.over.fw = 0.32;
+      const fx = rnd(60, 340), fy = rnd(60, L.H * 0.4), c = pick([R.FIRE, R.GOLD, R.PURPLE, R.BOLT, R.ICE]);
+      addFlash(fx, fy, 20, 130, 0.35, SPR.white, 0.8);
+      for (let i = 0; i < pc(34); i++) { const a = rnd(0, TAU), s = rnd(60, 190); emit(fx, fy, Math.cos(a) * s, Math.sin(a) * s, rnd(0.7, 1.3), rnd(7, 13), 2, c, 120, 1.6, 1); }
+    }
+  }
+}
+function decay(rdt) {
+  G.shake *= Math.exp(-9 * rdt); if (G.shake < 0.05) G.shake = 0;
+  if (G.flashW > 0) G.flashW = Math.max(0, G.flashW - rdt * 1.8);
+  if (G.tintA > 0) G.tintA = Math.max(0, G.tintA - rdt * 2.6);
+}
+let acc = 0, debugScale = 1;
+function update(dt) {
+  T += dt;
+  const sc0 = G.screen;
+  let sc = 1;
+  if (G.hitStop > 0) { G.hitStop -= dt; sc = 0; }
+  else if (G.slowT > 0) { G.slowT -= dt; sc = G.slowScale; }
+  if (sc0 === 'gameover') { G.over.t += dt; sc *= clamp(1 - G.over.t / 1.5, 0, 1); }
+  if (debugScale !== 1) sc *= debugScale;
+  const canSim = sc0 === 'play' || G.demo || sc0 === 'gameover';
+  const sdt = dt * sc;
+  if (canSim) {
+    acc += sdt; let n = 0;
+    while (acc >= STEP && n < 10) { step(STEP); acc -= STEP; n++; }
+    if (n >= 10) acc = 0;
+  }
+  if (sc0 !== 'paused') {
+    updateVisual(canSim ? sdt : dt, dt);
+    decay(dt);
+  }
+  // плавное смещение параллакса
+  const target = (V.px - 0.5) * 2 + Math.sin(T * 0.2) * 0.2;
+  V.parX += (target - V.parX) * Math.min(1, dt * 2.5);
+  // исчезающие росчерки и «пустые» fx обновляются в updateFx; на паузе стоят
+  if (sc0 === 'gameover' && !G.over.shown && G.over.t >= 1.9) showGameOver();
+  if (sc0 === 'newrune') drawNewRuneCanvas();
+}
+function drawNewRuneCanvas() {
+  const n = nctx, name = G.newRune; if (!name) return;
+  n.setTransform(1, 0, 0, 1, 0, 0); n.clearRect(0, 0, 380, 380);
+  n.scale(2, 2);
+  n.globalCompositeOperation = 'lighter'; n.globalAlpha = 0.5; n.drawImage(SPR[name === 'fire' ? 'orange' : name === 'lightning' ? 'cyan' : name === 'ice' ? 'ice' : name === 'vortex' ? 'violet' : 'beam'], 15, 15, 160, 160);
+  n.globalAlpha = 1; n.globalCompositeOperation = 'source-over';
+  n.strokeStyle = 'rgba(179,136,255,0.25)'; n.lineWidth = 1; n.strokeRect(14.5, 14.5, 161, 161);
+  drawGhost(n, name, 95, 95, 90, T, 1, 4.5);
+}
+
+// ---------- FPS и авто-качество ----------
+const FPS = { acc: 0, n: 0, hist: [], sum: 0, cnt: 0 };
+function trackFps(dt) {
+  FPS.acc += dt; FPS.n++;
+  if (FPS.acc >= 1) {
+    Q.fps = FPS.n / FPS.acc; FPS.sum += Q.fps; FPS.cnt++;
+    FPS.acc = 0; FPS.n = 0;
+    if (!Q.locked && document.visibilityState !== 'hidden' && G.screen !== 'paused') {
+      if (Q.fps < 45) { Q.lowWin++; Q.highWin = 0; } else if (Q.fps >= 56) { Q.highWin++; Q.lowWin = 0; } else { Q.lowWin = 0; }
+      if (Q.lowWin >= 2) {
+        Q.lowWin = 0;
+        if (Q.p > 0.36) Q.p = Math.max(0.35, Q.p * 0.72);
+        else if (Q.res > 0.74) { Q.res = 0.75; resize(); }
+      } else if (Q.highWin >= 8 && Q.p < 1) { Q.highWin = 0; Q.p = Math.min(1, Q.p * 1.25); }
+    }
+  }
+}
+let lastNow = 0, errs = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!lastNow) lastNow = now;
+  let dt = (now - lastNow) / 1000; lastNow = now;
+  if (!(dt > 0)) return;
+  if (dt > 0.1) dt = 0.1;
+  try { trackFps(dt); update(dt); render(); }
+  catch (er) { if (errs++ < 3) console.error('frame error', er && er.stack || er); }
+}
+
+// ---------- хуки для автотеста ----------
+function snapshot() {
+  const en = G.enemies.map(e => ({
+    id: e.id, type: e.type, x: +e.x.toFixed(1), y: +e.y.toFixed(1), hp: +e.hp.toFixed(1), maxHp: e.maxHp, r: e.r,
+    burning: e.burn > 0, frozen: e.frozen > 0, vortexed: e.vort > 0, shield: !!e.shield, shieldElem: e.shieldElem,
+    status: { burning: e.burn > 0, frozen: e.frozen > 0, vortexed: e.vort > 0 }
+  }));
+  const vort = G.fx.filter(f => f.kind === 'vortex').map(f => ({ x: f.x, y: f.y, r: f.r, fiery: f.fiery, left: +(f.dur - f.t).toFixed(2) }));
+  return {
+    screen: G.screen, phase: G.phase, wave: G.wave, score: Math.floor(G.score), towerHp: Math.ceil(G.towerHp), mana: +G.mana.toFixed(1),
+    kills: G.kills, combo: G.combo, mult: G.mult, enemies: en, vortices: vort, shots: G.shots.length, gems: G.gems.length,
+    fps: Math.round(Q.fps), fpsAvg: FPS.cnt ? +(FPS.sum / FPS.cnt).toFixed(1) : 0, quality: +Q.p.toFixed(2), res: Q.res,
+    unlocked: unlockedRunes(), reactions: Object.assign({}, G.stats.reactions), reactTotal: G.reactTotal,
+    lastReaction: G.lastReaction ? { key: G.lastReaction.key, name: G.lastReaction.name } : null, bestReaction: G.stats.bestReaction,
+    bless: Object.assign({}, G.bless), offer: G.offer.map(i => BLESSINGS[i].id), newRune: G.newRune || null,
+    record: { score: prefs.best.score, wave: prefs.best.wave }, newRecord: !!(G.over && G.over.newRec), overReady: !!(G.over && G.over.ready),
+    overShown: !!(G.over && G.over.shown), castedOnce: G.castedOnce, tutorial: !prefs.tutDone, demo: G.demo,
+    banner: G.banner ? G.banner.text : null, hint: G.hint ? G.hint.text : null, particles: PT.count, timeScale: G.slowT > 0 ? G.slowScale : 1,
+    sound: prefs.sound, queue: G.queue.length, towerMax: 100
+  };
+}
+function advance(sec) {
+  const frames = Math.round(sec * 60);
+  for (let i = 0; i < frames; i++) {
+    const dt = 1 / 60;
+    T += dt;
+    let sc = 1;
+    if (G.hitStop > 0) { G.hitStop -= dt; sc = 0; } else if (G.slowT > 0) { G.slowT -= dt; sc = G.slowScale; }
+    if (G.screen === 'gameover') { G.over.t += dt; sc *= clamp(1 - G.over.t / 1.5, 0, 1); }
+    const canSim = G.screen === 'play' || G.demo || G.screen === 'gameover';
+    if (canSim) { acc += dt * sc; let n = 0; while (acc >= STEP && n < 10) { step(STEP); acc -= STEP; n++; } if (n >= 10) acc = 0; }
+    if (G.screen !== 'paused') { updateVisual(canSim ? dt * sc : dt, dt); decay(dt); }
+    if (G.screen === 'gameover' && !G.over.shown && G.over.t >= 1.9) showGameOver();
+  }
+  return snapshot();
+}
+function hookTap(x, y) {
+  switch (G.screen) {
+    case 'menu': startGame(); return 'start';
+    case 'newrune': if (!uiReady()) return 'locked'; return closeNewRune() ? 'newrune-closed' : 'ignored';
+    case 'gameover': if (G.over.ready) { startGame(); return 'restart'; } return 'wait';
+    case 'paused': resumeGame(); return 'resume';
+    case 'play': {
+      if (y >= L.panelTop) { for (const h of hudHit) if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) { showRuneHint(h.name); return 'hint:' + h.name; } }
+      return 'tap';
+    }
+  }
+  return 'ignored';
+}
+window.__game = {
+  get state() { return snapshot(); },
+  start() { startGame(); return snapshot(); },
+  tap: hookTap,
+  pause() { return pauseGame(); },
+  resume() { return resumeGame(); },
+  castRune(name, x, y, size) { return castRune(name, x, y, size); },
+  recognize(points) { const r = Rec.recognize(points); return { name: r.name, score: r.score }; },
+  skipTutorial() {
+    prefs.tutDone = true; store.set('tutorial', true); G.castedOnce = true; G.tutGate = false; G.ghost = null; if (G.hint && G.hint.tut) G.hint = null;
+    if (G.screen === 'newrune') closeNewRune();
+    return true;
+  },
+  pickBlessing(i) { return pickBlessing(i); },
+  advance(sec) { return advance(sec); },
+  // отладочные помощники для тестов
+  spawn(type, x, y, o) { const e = spawnEnemy(type, x, y, o || {}); return e.id; },
+  unlockAll() { G.wave = Math.max(G.wave, 6); G.banner = null; G.hint = null; if (G.phase === 'intro') startCombat(); return true; },
+  setMana(v) { G.mana = clamp(v, 0, 100); },
+  setTowerHp(v) { G.towerHp = v; },
+  setWave(n) { G.wave = n; },
+  clearEnemies() { G.enemies.length = 0; G.shots.length = 0; G.groups.length = 0; G.queue.length = 0; },
+  lockQuality(q) { Q.locked = true; Q.p = q == null ? 1 : q; if (Q.res !== 1) { Q.res = 1; resize(); } },
+  setSound(on) { Snd.setEnabled(!!on); store.set('sound', prefs.sound); syncUi(); },
+  newBlessing() { return G.offer.map(i => BLESSINGS[i].id); },
+  get layout() { return { w: L.cw, h: L.ch, H: L.H, scale: L.scale, ox: L.ox, oy: L.oy, panelTop: L.panelTop, crystal: { x: CX, y: CY } }; },
+  toScreen(x, y) { return { x: toScreenX(x), y: toScreenY(y) }; },
+  resetFps() { FPS.sum = 0; FPS.cnt = 0; },
+  setTimeScale(s) { debugScale = s; },
+  holdWave(b) { G.holdWave = !!b; },
+  version: 1
+};
+
+// ---------- старт ----------
+resize();
+resetGame(true);
+bindUi();
+syncUi();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

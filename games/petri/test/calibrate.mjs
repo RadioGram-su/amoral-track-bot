@@ -4,9 +4,11 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 const SELF = fileURLToPath(import.meta.url);
+const RUNS = Number(process.env.CAL_RUNS || 20);
 const CANDS = {
-  8: [{ cells: 18, fog: true, en: [['scavenger', 'easy']] }, { cells: 18, fog: true, en: [['colonizer', 'easy']] }],
-  9: [{ cells: 20, fog: false, en: [['scavenger', 'easy']] }, { cells: 20, fog: false, en: [['colonizer', 'easy']] }],
+  7: [{ cells: 18, fog: false, en: [['colonizer', 'easy']] }, { cells: 16, fog: false, en: [['colonizer', 'easy']] }],
+  10: [{ cells: 20, fog: true, en: [['scavenger', 'easy'], ['passive', null], ['passive', null]] }, { cells: 18, fog: true, en: [['scavenger', 'easy'], ['passive', null], ['passive', null]] }],
+  15: [{ cells: 24, fog: true, en: [['predator', 'medium'], ['scavenger', 'easy'], ['passive', null]] }, { cells: 20, fog: true, en: [['predator', 'medium'], ['scavenger', 'easy'], ['passive', null]] }],
 };
 const CHARS = { predator: 1, colonizer: 1, scavenger: 1, passive: 1 };
 
@@ -30,7 +32,7 @@ async function main() {
   const jobs = [];
   for (const n of lv) {
     CANDS[n].forEach((c, ci) => {
-      for (let k = 0; k < 20; k++) jobs.push({ key: `L${n}c${ci}`, seed: `cal2-${n}-${ci}-${k}`, n, cells: c.cells, fog: c.fog, en: c.en });
+      for (let k = 0; k < RUNS; k++) jobs.push({ key: `L${n}c${ci}`, seed: `cal2-${n}-${ci}-${k}`, n, cells: c.cells, fog: c.fog, en: c.en });
     });
   }
   const N = Math.max(1, Math.min(os.cpus().length, 6));

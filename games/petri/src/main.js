@@ -146,7 +146,7 @@ class Game {
       if (L.fog && !prev.fog) nw.push('туман');
     }
     const parTxt = `${Math.floor(L.par / 60)}:${String(L.par % 60).padStart(2, '0')}`;
-    this.ui.toast(`${L.name}${nw.length ? '\nНовое: ' + nw.join(', ') : ''}\nОтметки: быстрее ${parTxt} · без потери стартовых`, 4600);
+    this.ui.toast(`${L.name}${nw.length ? '\nНовое: ' + nw.join(', ') : ''}\nОтметки: быстрее ${parTxt} · без потерь`, 3800);
   }
 
   startQuick(o = {}) {

@@ -67,7 +67,7 @@ export function renderJournal(root, st, meta, actionsHtml) {
   root.innerHTML = `
     <div class="sheet journal">
       <div class="kicker mono">ЖУРНАЛ · ЗАПИСЬ № ${(storage.data().journalNo = (storage.data().journalNo || 0) + 1)}</div>
-      <h2>${title}</h2>
+      <h2 class="ttl-m">${title}</h2>
       <div class="jres"><span class="${win ? 'win' : 'lose'}">${outcome}</span><span class="mono">${fmt(st.t)}</span>${starRow(stars)}${record ? '<span class="newrec mono">Новый рекорд!</span>' : ''}</div>
       <canvas id="jChart" class="chart"></canvas>
       <p class="fig">Рис. 1. Динамика популяций: суммарный гарнизон штаммов по времени (мин). Отметки внизу — захваты.</p>

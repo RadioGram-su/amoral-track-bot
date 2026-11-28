@@ -112,7 +112,7 @@ export function updateTutorial(st, cam, t) {
   if (box) {
     if (anchor) {
       const top = Math.max(70, Math.min(anchor.y - 74, window.innerHeight - 220));
-      box.style.transform = `translate(${Math.max(12, Math.min(anchor.x - 110, window.innerWidth - 240)).toFixed(0)}px, ${top.toFixed(0)}px)`;
+      box.style.transform = `translate(${Math.max(12, Math.min(anchor.x - 110, window.innerWidth - (box.offsetWidth || 250) - 12)).toFixed(0)}px, ${top.toFixed(0)}px)`;
     } else {
       box.style.transform = 'translate(12px, 70px)';
     }

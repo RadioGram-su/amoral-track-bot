@@ -5,7 +5,7 @@ const CELL_R = CELL.radius;
 import { inFocus } from '../core/fog.js';
 import { makeRng } from '../core/rng.js';
 import { makeCamera, fitCamera, worldMatrix, toScreen } from './camera.js';
-import { buildBackground, buildOverlay } from './background.js';
+import { buildBackground, buildOverlay, roundRect } from './background.js';
 import { makeField, paintField } from './field.js';
 import { makeView, bump, stepView, drawCell, drawLinks } from './cellview.js';
 import { makeSprites, drawMicrobes } from './microbesview.js';
@@ -234,6 +234,10 @@ function cellRadiusOf(c) {
 }
 
 function drawWorld(r, st, t, ctx, ui, focusFn, dt) {
+  // Всё содержимое обрезается по скруглённой чашке: заливки не кончаются прямыми линиями.
+  ctx.save();
+  roundRect(ctx, 0, 0, W, H, 70);
+  ctx.clip();
   // Колонии.
   ctx.save();
   ctx.imageSmoothingEnabled = true;
@@ -257,6 +261,7 @@ function drawWorld(r, st, t, ctx, ui, focusFn, dt) {
   drawFX(ctx, r.fx, t, px);
   // Пузырьки на стекле — впереди, слегка размыты (дыхание фокуса).
   drawBubbles(ctx, r, t, dt);
+  ctx.restore();
 }
 
 function drawBubbles(ctx, r, t, dt) {
@@ -278,7 +283,7 @@ function drawBubbles(ctx, r, t, dt) {
     ctx.arc(x, y, b.r, 0, Math.PI * 2);
     ctx.fill();
     ctx.lineWidth = 2.6 * px;
-    ctx.strokeStyle = rgba(INK, 0.55);
+    ctx.strokeStyle = rgba(INK, 0.38);
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(x, y, b.r - 2.4 * px, Math.PI * 1.1, Math.PI * 1.45);
@@ -305,6 +310,9 @@ function composeFog(r, st, t, ui) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.drawImage(r.small, 0, 0, W2, H2);
+  // Вуаль бумаги поверх размытого: вне фокуса заметно, но не грязно.
+  ctx.fillStyle = 'rgba(243,238,229,0.22)';
+  ctx.fillRect(0, 0, W2, H2);
   // 2) Маска фокуса.
   const mk2 = r.mask.getContext('2d');
   mk2.setTransform(1, 0, 0, 1, 0, 0);

@@ -13,6 +13,7 @@ export const DYES = [
   [46, 138, 104],
 ];
 export const NEUTRAL_OLIVE = [125, 133, 119]; // #7d8577
-export const dye = (s) => DYES[((s % 4) + 4) % 4];
+// Нейтральные клетки (owner < 0) — серо-оливковые, не четвёртый краситель.
+export const dye = (s) => (s < 0 ? NEUTRAL_OLIVE : DYES[((s % 4) + 4) % 4]);
 export const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 export const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];

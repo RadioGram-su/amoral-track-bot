@@ -39,7 +39,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .scale i{display:block;width:40px;height:5px;border:1px solid var(--ink2);border-top:0}
 .toast{position:absolute;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);font-size:14px;padding:7px 12px;background:var(--sheet);border:1px solid var(--line);opacity:0;transition:opacity .35s ease;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
 .toast.show{opacity:1}
-.bottom{position:absolute;left:0;right:0;bottom:0;padding:14px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(rgba(243,238,229,0),rgba(243,238,229,.9) 38%)}
+.bottom{position:absolute;left:0;right:0;bottom:0;padding:14px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(rgba(243,238,229,0),rgba(243,238,229,.97) 38%)}
 .row{display:flex;align-items:center;gap:10px;font-size:13px;min-height:30px}
 .lbl{font-size:13px;letter-spacing:.1em;color:var(--ink2);min-width:74px}
 .share{display:flex;gap:4px;flex:1}
@@ -50,7 +50,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .bar i{position:absolute;left:0;top:0;height:2px;width:100%;background:var(--ink);transform-origin:left;transform:scaleX(0);transition:transform .3s ease}
 .abil{display:flex;gap:6px;margin-top:8px}
 .abil .hint{font-size:13px;color:var(--ink2);padding:8px 0}
-.ab{flex:1 1 0;min-width:0;min-height:54px;border:1px solid var(--line);background:rgba(250,247,240,.8);text-align:left;padding:6px 8px;position:relative;color:var(--ink);display:flex;flex-direction:column;justify-content:center;gap:2px}
+.ab{flex:1 1 0;min-width:0;min-height:54px;border:1px solid var(--line);background:rgba(250,247,240,.96);text-align:left;padding:6px 8px;position:relative;color:var(--ink);display:flex;flex-direction:column;justify-content:center;gap:2px}
 .ab .an{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15}
 .ab .ac{font-size:13px;color:var(--ink2)}
 .ab .cd{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ink2);transform-origin:left;transform:scaleX(0);transition:transform .25s linear}
@@ -75,7 +75,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* Экраны и листы. Фон — приглушённая чашка. */
 .screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;pointer-events:none;background:rgba(243,238,229,.6);z-index:6}
-.screen.title{background:rgba(243,238,229,.28)}
+.screen.title{background:rgba(243,238,229,.45)}
+.screen.menu{background:rgba(243,238,229,.38)}
 .screen.result{background:rgba(243,238,229,.82);overflow:auto;align-items:flex-start;padding-top:24px}
 .screen.hidden{display:none}
 .sheet{pointer-events:auto;background:var(--sheet);border:1px solid var(--line);padding:22px 20px;width:min(360px,100%);max-height:calc(100% - 8px);overflow:auto}
@@ -93,9 +94,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .mbtn{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:56px;background:none;border:0;border-bottom:1px solid var(--line);font-size:18px;color:var(--ink);padding:0 4px;text-align:left}
 .mbtn .mono{font-size:13px;color:var(--ink2)}
 .rec{font-size:13px;color:var(--ink2);margin:14px 0 0;line-height:1.5}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.prep{min-height:88px;background:none;border:1px solid var(--line);text-align:left;padding:8px;display:flex;flex-direction:column;gap:4px;color:var(--ink)}
-.prep.locked{opacity:.4}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.prep{min-width:0;overflow-wrap:anywhere;min-height:88px;background:none;border:1px solid var(--line);text-align:left;padding:8px;display:flex;flex-direction:column;gap:4px;color:var(--ink)}
+.prep.locked{opacity:1;border-style:dashed;color:var(--ink2)}
 .pn{font-size:13px;color:var(--ink2)}
 .pt{font-size:14px;line-height:1.2}
 .pl{font-size:13px;color:var(--ink2)}

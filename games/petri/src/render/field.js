@@ -54,7 +54,7 @@ export function paintField(f, st) {
         continue;
       }
       let c = dye(ow);
-      let a = 0.26 * (0.8 + 0.2 * f.fine[i]);
+      let a = (ow === 0 ? 0.36 : 0.27) * (0.8 + 0.2 * f.fine[i]);
       // Прокрашивание: тёмный фронт диффузии, гаснущий со временем.
       for (let k = 0; k < waves.length; k++) {
         const wv = waves[k];
@@ -66,8 +66,7 @@ export function paintField(f, st) {
         const edge = Math.abs(d - front);
         if (d < front + 40) {
           const k2 = Math.max(0, 1 - edge / 34) * wv.fade;
-          c = mixC(c, [40, 30, 60], k2 * 0.7);
-          a += k2 * 0.22;
+          a += k2 * 0.3;
         }
       }
       // Демаркация: граница между разными врагами — тонкая тушь.

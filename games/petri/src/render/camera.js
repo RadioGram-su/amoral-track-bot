@@ -11,14 +11,16 @@ export function fitCamera(cam, cssW, cssH) {
   cam.rot = cssW > cssH * 1.25;
   if (cam.rot) {
     // Ландшафт: высота мира (1800) — по горизонтали экрана, ширина (1000) — по вертикали.
+    // Внизу — место под панель способностей; поле центрируется над ней.
     cam.top = 0;
-    cam.bottom = 0;
-    cam.s = Math.min(cssW / H, cssH / W) * 0.94;
+    cam.bottom = 120;
+    const avail = cssH - cam.bottom;
+    cam.s = Math.min(cssW / H, avail / W) * 0.94;
     cam.ox = (cssW - H * cam.s) / 2;
-    cam.oy = (cssH - W * cam.s) / 2;
+    cam.oy = (avail - W * cam.s) / 2;
   } else {
     cam.top = 56;
-    cam.bottom = 104;
+    cam.bottom = 150;
     const plateH = Math.max(120, cssH - cam.top - cam.bottom);
     cam.s = Math.min(cssW / W, plateH / H) * 0.98;
     cam.ox = (cssW - W * cam.s) / 2;

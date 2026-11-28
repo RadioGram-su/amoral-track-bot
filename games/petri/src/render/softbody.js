@@ -41,7 +41,11 @@ export class CellBody {
     this.flow = 1;      // множитель циклоза (токсин гасит)
     this.inner = [];    // мельтешение микробов внутри
     for (let i = 0; i < 22; i++) this.inner.push({ x: (rnd() - 0.5) * 0.9, y: (rnd() - 0.5) * 0.9, a: rnd() * TAU, ph: rnd() * TAU, vis: 0 });
-    this.nuc = { x: (rnd() - 0.5) * 0.18, y: (rnd() - 0.5) * 0.18, a: rnd() * TAU };
+    const na = rnd() * TAU, nd = 0.12 + rnd() * 0.07;
+    this.nuc = { x: Math.cos(na) * nd, y: Math.sin(na) * nd, bx: Math.cos(na) * nd, by: Math.sin(na) * nd, a: rnd() * TAU };
+    // постоянная неровность контура 2.5–3.5 % R: гармоники 2–4 с медленно плывущей фазой
+    this.harm = [2, 3, 4].map((k) => ({ k, amp: (k === 2 ? 0.016 : k === 3 ? 0.011 : 0.007) * (0.7 + rnd() * 0.6), ph: rnd() * TAU, w: (rnd() - 0.5) * 0.12 }));
+    this.tNow = 0;
     this.mitosis = null;     // { t, dur, phi }
     this.pods = [];          // ложноножки фагоцита { a, t, len }
     this.food = [];          // пищевые вакуоли
@@ -80,6 +84,7 @@ export class CellBody {
   // форма покоя в направлении a (митоз, ложноножки)
   restShape(a) {
     let k = 1;
+    for (const h of this.harm) k += h.amp * Math.cos(h.k * a + h.ph + h.w * this.tNow);
     const m = this.mitosis;
     if (m) {
       const p = m.t / m.dur;
@@ -105,6 +110,7 @@ export class CellBody {
 
   physics(dt, time, cell) {
     const N = this.N, u = this.u, v = this.v, f = this.f;
+    this.tNow = time;
     // радиус: пружина к целевому (набухание с гарнизоном)
     this.Rt = cell.r * (1 - 0.05 * this.press);
     const kR = 38, cR = 9;

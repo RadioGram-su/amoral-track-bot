@@ -3,6 +3,7 @@ import { CAMPAIGN } from '../core/campaign.js';
 import { ABILITY_NAMES, ABILITY_ORDER, B, STRAIN_NAMES, PERSONALITY_NAMES, DIFFICULTY_NAMES } from '../core/balance.js';
 import { CSS } from '../render/palette.js';
 import { drawChart } from './chart.js';
+import { generateMap } from '../core/map.js';
 
 export const ICON = {
   pause: '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>',
@@ -33,6 +34,7 @@ export function buildDOM(app) {
     <div class="bottom">
       <div class="row1">
         <div id="fraction"><span class="lbl">доля</span>${[25, 50, 75, 100].map((p) => `<button data-f="${p / 100}">${p}</button>`).join('')}</div>
+        <i class="sep"></i>
         <div id="nutr">питание <b>0</b><span class="bar"><i></i></span></div>
       </div>
       <div id="abilities"></div>
@@ -69,7 +71,8 @@ export function buildDOM(app) {
       <header><h2>Быстрый бой</h2><button class="icon" data-back aria-label="Назад">${ICON.back}</button></header>
       <div class="body form">
         <div class="field"><span>сид чашки</span><div class="seed"><input id="qSeed" class="mono" inputmode="numeric" maxlength="9"><button class="icon" id="qDice" aria-label="Случайный сид">${ICON.dice}</button></div></div>
-        <div class="field"><span>штаммов-соперников</span><div class="seg" data-k="enemies"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
+        <div class="preview"><canvas id="qPrev" width="192" height="344"></canvas><div class="cap" id="qPrevCap">расстановка клеток по сиду: синяя — твоя, цветные — соперники</div></div>
+        <div class="field"><span>соперников</span><div class="seg" data-k="enemies"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
         <div class="field"><span>сложность</span><div class="seg" data-k="difficulty"><button data-v="easy">лёгкий</button><button data-v="medium">средний</button><button data-v="hard">сложный</button></div></div>
         <div class="field"><span>вне фокуса</span><div class="seg" data-k="fog"><button data-v="0">выкл</button><button data-v="1">вкл</button></div></div>
         <div class="field"><span>размер чашки</span><div class="seg" data-k="size"><button data-v="s">малая</button><button data-v="m">средняя</button><button data-v="l">большая</button></div></div>
@@ -84,19 +87,18 @@ export function buildDOM(app) {
       <h2>Пауза</h2>
       <button class="btn" id="pResume">продолжить</button>
       <button class="btn" id="pRestart">заново</button>
-      <button class="btn" id="pSound">звук</button>
       <button class="btn link" id="pMenu">в меню</button>
+      <button class="toggle" id="pSound">звук · вкл</button>
       <div class="resume-hint">или тапни по чашке</div>
     </div>
   </section>
 
   <section class="screen veil" id="journal">
     <div class="sheet">
-      <header><h2>Журнал наблюдений</h2><span class="mono dim" id="jNo" style="padding-right:12px"></span></header>
+      <header><h2>Журнал наблюдений</h2><span class="no" id="jNo"></span></header>
       <div class="body">
         <div class="entry" id="jEntry"></div>
         <div class="fig"><canvas id="jChart"></canvas><div class="cap" id="jCap"></div></div>
-        <div class="stamp" id="jStamp">рекорд</div>
       </div>
       <footer id="jFoot"><button class="btn" id="jNext">дальше</button><button class="btn" id="jRetry">заново</button><button class="btn link" id="jMenu">в меню</button></footer>
     </div>
@@ -119,7 +121,8 @@ export function buildDOM(app) {
   click('jNext', () => app.journalNext());
   click('jRetry', () => app.restart());
   click('jMenu', () => app.toMenu());
-  click('qDice', () => { $('#qSeed').value = String(Math.floor(Math.random() * 900000) + 100000); });
+  click('qDice', () => { $('#qSeed').value = String(Math.floor(Math.random() * 900000) + 100000); app.quick.seed = parseInt($('#qSeed').value, 10); drawPreview(app); });
+  $('#qSeed').addEventListener('input', () => { const v = parseInt($('#qSeed').value, 10); if (v > 0) { app.quick.seed = v; drawPreview(app); } });
   click('qStart', () => {
     const q = app.quick;
     q.seed = parseInt($('#qSeed').value, 10) || 1;
@@ -135,6 +138,7 @@ export function buildDOM(app) {
       if (k === 'fog') v = v === '1';
       app.quick[k] = v;
       syncQuick(app);
+      drawPreview(app);
     }));
   });
   $('#qSeed').addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -153,7 +157,7 @@ export function syncSound(app) {
   const ic = app.settings.sound ? ICON.soundOn : ICON.soundOff;
   $('#btnSoundHud').innerHTML = ic;
   $('#btnSoundMenu').innerHTML = ic;
-  $('#pSound').textContent = app.settings.sound ? 'звук: вкл' : 'звук: выкл';
+  $('#pSound').textContent = app.settings.sound ? 'звук · вкл' : 'звук · выкл';
 }
 
 export function syncQuick(app) {
@@ -169,11 +173,34 @@ export function syncQuick(app) {
   });
 }
 
+// превью чашки быстрого боя по сиду: та же генерация, что в игре
+export function drawPreview(app) {
+  const cv = $('#qPrev');
+  if (!cv) return;
+  const q = app.quick;
+  const enemies = Math.max(1, Math.min(3, q.enemies));
+  const cells = Math.max(10, Math.min(24, ({ s: 12, m: 17, l: 23 }[q.size] || 17) + (enemies - 1) * 2));
+  let map;
+  try { map = generateMap({ seed: q.seed >>> 0 || 1, H: 1800, cells, strains: enemies + 1, types: ['normal'] }); } catch (e) { return; }
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height, k = W / 1000;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  for (const c of map.cells) {
+    const r = (B.radius[c.level] * k) * 1.15;
+    ctx.beginPath(); ctx.arc(c.x * k, c.y * (H / 1800), r, 0, Math.PI * 2);
+    if (c.owner >= 0) { ctx.fillStyle = CSS.strains[c.owner]; ctx.globalAlpha = 0.85; ctx.fill(); }
+    else { ctx.globalAlpha = 0.9; ctx.lineWidth = 1.2; ctx.strokeStyle = CSS.neutral; ctx.stroke(); }
+  }
+  ctx.globalAlpha = 1;
+  $('#qPrevCap').textContent = `${map.cells.length} клеток, ${enemies} ${enemies === 1 ? 'соперник' : 'соперника'}. Синяя — твоя стартовая клетка.`;
+}
+
 export function renderMenu(app) {
   const total = Object.values(app.progress.stars).reduce((a, b) => a + b, 0);
   $('#menuStars').textContent = `★ ${total}/45`;
   const best = app.progress.bestQuick;
-  $('#menuBest').textContent = best ? `лучший бой ${fmtTime(best)}` : 'быстрый бой —';
+  $('#menuBest').textContent = best ? `лучший бой ${fmtTime(best)}` : '';
   const n = app.nextLevel();
   $('#contK').textContent = `№${String(n).padStart(2, '0')}`;
   $('#btnContinue').firstChild.textContent = Object.keys(app.progress.stars).length ? 'продолжить ' : 'начать ';
@@ -188,7 +215,7 @@ export function renderCampaign(app) {
     return `<button class="lv${open ? '' : ' locked'}" data-n="${L.n}">
       <span class="no">${String(L.n).padStart(2, '0')}</span>
       <span class="t">${L.title}</span>
-      <span class="st">${open ? stars(st) : ''}</span>
+      <span class="st">${open ? stars(st) : '<span class="lock">ЗАКРЫТ</span>'}</span>
       <span class="d">${L.note}${best ? ` · <span class="mono">${fmtTime(best)}</span>` : ''}</span>
     </button>`;
   }).join('');
@@ -216,9 +243,9 @@ export function updateHUD(app) {
   const sim = app.sim;
   if (!sim) return;
   const c = app.hudCache || (app.hudCache = {});
-  const name = app.mode === 'campaign' ? `№${app.level} · ${CAMPAIGN[app.level - 1].title}` : `быстрый бой · сид ${sim.cfg.seed}`;
+  const name = app.mode === 'campaign' ? CAMPAIGN[app.level - 1].title : 'Быстрый бой';
   if (c.name !== name) { $('#hudName').textContent = name; c.name = name; }
-  const t = fmtTime(sim.result ? sim.result.time : sim.time);
+  const t = `${app.mode === 'campaign' ? `№${app.level}` : `сид ${sim.cfg.seed}`} · ${fmtTime(sim.result ? sim.result.time : sim.time)}`;
   if (c.t !== t) { $('#hudTime').textContent = t; c.t = t; }
   const sp = `×${app.speed}`;
   if (c.sp !== sp) { $('#btnSpeed').textContent = sp; c.sp = sp; }
@@ -238,11 +265,12 @@ export function updateHUD(app) {
       b._k = key;
       b.classList.toggle('off', !ready && app.abilityMode !== a);
       b.classList.toggle('armed', app.abilityMode === a);
-      b.querySelector('.c').textContent = me.cd[a] > 0 ? `${Math.ceil(me.cd[a])} с` : `${A.cost}`;
+      b.querySelector('.c').textContent = me.cd[a] > 0 ? `${Math.ceil(me.cd[a])}\u202Fс` : `${A.cost}`;
     }
-    const cdw = me.cd[a] > 0 ? (1 - me.cd[a] / A.cd) * 100 : (me.nutrition < A.cost ? (me.nutrition / A.cost) * 100 : 100);
-    const w = Math.round(cdw);
-    if (b._w !== w) { b._w = w; b.querySelector('.cd').style.width = `${w}%`; b.querySelector('.cd').style.opacity = w >= 100 ? '0' : '0.55'; }
+    // заливка — сколько осталось: кулдаун или недостающее питание
+    const rest = me.cd[a] > 0 ? me.cd[a] / A.cd : (me.nutrition < A.cost ? 1 - me.nutrition / A.cost : 0);
+    const w = Math.round(rest * 100);
+    if (b._w !== w) { b._w = w; b.querySelector('.cd').style.width = `${w}%`; }
   });
   // полоса численности
   if ((c.popT || 0) <= sim.time - 0.5) {
@@ -258,9 +286,9 @@ export function renderJournal(app, info) {
   const L = app.mode === 'campaign' ? CAMPAIGN[app.level - 1] : null;
   const won = r && r.playerWon;
   const winName = r && r.winner >= 0 ? STRAIN_NAMES[r.winner] : '—';
-  $('#jNo').textContent = `запись № ${String(app.progress.entries).padStart(4, '0')}`;
+  $('#jNo').textContent = `ЗАПИСЬ № ${String(app.progress.entries).padStart(4, '0')}`;
   const rows = [];
-  rows.push(`<div class="big">${won ? 'Чашка окрашена.' : 'Колония утрачена.'}</div>`);
+  rows.push(`<div class="bigrow"><div class="big">${won ? 'Чашка окрашена.' : 'Колония утрачена.'}</div><div class="stamp" id="jStamp">рекорд</div></div>`);
   rows.push(`<div class="row"><span>${L ? `препарат №${L.n}` : 'быстрый бой'}</span><b>${L ? L.title : `сид ${sim.cfg.seed}`}</b></div>`);
   rows.push(`<div class="row"><span>штамм-победитель</span><b><span class="chip" style="background:${r && r.winner >= 0 ? CSS.strains[r.winner] : CSS.ink2}"></span>${winName}</b></div>`);
   rows.push(`<div class="row"><span>время наблюдения</span><b class="mono">${fmtTime(r ? r.time : sim.time)}${info.best ? ` · рекорд ${fmtTime(info.best)}` : ''}</b></div>`);
@@ -272,7 +300,7 @@ export function renderJournal(app, info) {
   const foes = sim.strains.filter((s) => s.id !== app.player).map((s) => `${STRAIN_NAMES[s.id].toLowerCase()} — ${PERSONALITY_NAMES[s.personality].toLowerCase()}, ${DIFFICULTY_NAMES[s.difficulty].toLowerCase()}`).join('; ');
   rows.push(`<div class="row"><span>соперники</span><b style="font-weight:400;font-size:14px">${foes}</b></div>`);
   $('#jEntry').innerHTML = rows.join('');
-  $('#jCap').textContent = 'Рис. 1. Численность штаммов (гарнизоны + микробы в среде) во времени. Штрихи у оси — захваты клеток.';
+  $('#jCap').textContent = 'Рис. 1. Численность штаммов (гарнизоны + микробы в среде) во времени. Штрихи под осью — захваты клеток, цвет — захвативший штамм.';
   const next = $('#jNext');
   next.style.display = L && won && L.n < 15 ? '' : 'none';
   const stamp = $('#jStamp');

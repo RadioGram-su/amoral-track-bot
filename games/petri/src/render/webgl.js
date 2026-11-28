@@ -16,6 +16,7 @@ uniform vec4 uS2W;
 uniform vec2 uField, uRes, uWorld;
 uniform float uTime, uPxU;
 uniform vec3 uDye0, uDye1, uDye2, uDye3, uLampC, uLampE, uInk;
+uniform vec3 uTint0, uTint1, uTint2, uTint3;
 vec4 field(vec2 w){ return texture2D(uCol, (w / 10.0 + 0.5) / uField) * 2.0 - 1.0; }
 void main(){
   vec2 w = vec2(vUv.x * uS2W.x + uS2W.y, vUv.y * uS2W.z + uS2W.w);
@@ -26,8 +27,10 @@ void main(){
   float m2 = texture2D(uNoise, w / 170.0).g;
   col *= 1.0 - (m1 - 0.5) * 0.04 - (m2 - 0.5) * 0.014;
   // колонии: поле со смещением шумом — органичный край, медленное «дыхание»
-  vec2 warp = (texture2D(uNoise, w / 310.0 + vec2(0.0, uTime * 0.0035)).ga - 0.5) * 28.0;
-  warp += (texture2D(uNoise, w / 120.0 - vec2(uTime * 0.002, 0.0)).rb - 0.5) * 3.5;
+  // смещение поля шумом: крупные лопасти + средняя волна, без мелкой «рваной бумаги»
+  vec2 warp = (texture2D(uNoise, w / 330.0 + vec2(0.0, uTime * 0.0035)).ga - 0.5) * 36.0;
+  warp += (texture2D(uNoise, w / 120.0 - vec2(uTime * 0.002, 0.0)).rb - 0.5) * 28.0;
+  warp += (texture2D(uNoise, w / 40.0 + 0.4).ga - 0.5) * 3.5;
   vec2 ww = w + warp;
   vec4 f0 = field(ww);
   vec4 fx = field(ww + vec2(3.0, 0.0));
@@ -50,21 +53,25 @@ void main(){
   float gd = length(vec2(dot(fx - f0, k1 - k2), dot(fy - f0, k1 - k2))) / 3.0 + 1e-5;
   float dLine = (v1 - v2) / gd;
   vec3 dye = uDye0 * k1.x + uDye1 * k1.y + uDye2 * k1.z + uDye3 * k1.w;
+  vec3 tint = uTint0 * k1.x + uTint1 * k1.y + uTint2 * k1.z + uTint3 * k1.w;
   float px = 1.0 / uPxU;
-  float bounds = smoothstep(-6.0, 10.0, w.x) * smoothstep(-6.0, 10.0, uWorld.x - w.x) * smoothstep(-6.0, 10.0, w.y) * smoothstep(-6.0, 10.0, uWorld.y - w.y);
-  float inside = smoothstep(-px, px, dEdge) * bounds;
+  // у края поля биоплёнка истончается, а не обрезается линейкой
+  float ed = min(min(w.x, uWorld.x - w.x), min(w.y, uWorld.y - w.y)) + (texture2D(uNoise, w / 50.0).r - 0.5) * 28.0;
+  float bounds = smoothstep(0.0, 44.0, ed);
+  // край биоплёнки растушёван на 6–8 px: плёнка истончается, а не обрывается
+  float inside = smoothstep(-2.0 * px, 7.0 * px, dEdge) * bounds;
   float speck = texture2D(uNoise, w / 6.5).b;
   float speck2 = texture2D(uNoise, w / 29.0).r;
-  float breath = 0.93 + 0.07 * sin(uTime * 0.6 + speck2 * 6.28);
-  float ring = exp(-max(dEdge, 0.0) / 9.0);
-  float a = inside * (0.10 + 0.13 * ring) * (0.62 + 0.75 * speck * (0.6 + speck2)) * breath;
-  col *= mix(vec3(1.0), dye, a);
+  float breath = 0.95 + 0.05 * sin(uTime * 0.6 + speck2 * 6.28);
+  // тон колонии: краситель, разведённый в среде (целевые цвета центра), с микроколониями-крапинками
+  float a = inside * (0.66 + 0.26 * speck * (0.7 + speck2)) * breath;
+  col = mix(col, tint * (col / uLampC), a);
+  // кромка: краситель гуще у края (подсыхающая капля), не больше +6%
+  float ring = exp(-max(dEdge, 0.0) / 5.0) * inside;
+  col = mix(col, col * dye, ring * 0.10);
   // тонкая линия демаркации между враждующими колониями
-  float line = (1.0 - smoothstep(0.5 * px, 1.7 * px, abs(dLine))) * step(-0.002, v2) * inside;
-  col = mix(col, uInk, line * 0.34);
-  // едва заметная линия края биоплёнки
-  float edge = (1.0 - smoothstep(0.0, 1.4 * px, abs(dEdge))) * bounds * (1.0 - step(-0.002, v2) * 0.0);
-  col = mix(col, col * dye, edge * 0.25);
+  float line = (1.0 - smoothstep(0.5 * px, 1.6 * px, abs(dLine))) * step(-0.002, v2) * inside;
+  col = mix(col, uInk, line * 0.30);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -79,8 +86,8 @@ void main(){
 
 const CELL_FS = HP + `
 varying float vRad; varying vec2 vLocal; varying vec2 vWorld;
-uniform vec3 uColA, uColB, uInk;
-uniform vec4 uCap, uP, uQ;
+uniform vec3 uColA, uColB, uInk, uNeutral;
+uniform vec4 uCap, uP, uQ, uNuc;
 uniform float uPx, uTime;
 uniform sampler2D uNoise;
 void main(){
@@ -89,34 +96,38 @@ void main(){
   float n1 = texture2D(uNoise, vWorld / 60.0).r;
   float n2 = texture2D(uNoise, vWorld / 17.0 + 0.31).b;
   float n3 = texture2D(uNoise, vWorld / 33.0 + vec2(uTime * 0.01, 0.0)).g;
+  float nm = texture2D(uNoise, vWorld / 23.0 + 0.7).a;
   // прокрашивание от точки входа
   float dE = length(vLocal - uCap.xy);
   float fr = smoothstep(-0.22, 0.22, uCap.z * 2.5 - dE + (n1 - 0.5) * 0.55);
   vec3 dye = mix(uColA, uColB, mix(1.0, fr, uCap.w));
   dye = mix(dye, vec3(0.35, 0.31, 0.26), uP.x * 0.5);
-  // неравномерная окраска: гуще у мембраны, светлее в цитоплазме
-  float dens = 0.17 + 0.13 * smoothstep(0.62, 0.98, r) + (n1 - 0.5) * 0.12 + (n2 - 0.5) * 0.16 + (n3 - 0.5) * 0.06;
+  // неравномерная окраска: гуще у мембраны и вокруг ядра, светлее в цитоплазме
+  float dNuc = length(vLocal - uNuc.xy) / max(0.05, uNuc.z);
+  float dens = 0.14 + 0.10 * smoothstep(0.82, 0.98, r) + 0.08 * (1.0 - smoothstep(1.0, 1.6, dNuc))
+             + (n1 - 0.5) * 0.12 + (n2 - 0.5) * 0.14 + (n3 - 0.5) * 0.05;
   dens += uP.x * 0.17 * (0.6 + n2);
-  dens *= mix(1.0, 0.3, uP.y);
+  dens *= mix(1.0, 0.25, uP.y);
   float inside = 1.0 - smoothstep(1.0 - 0.6 * px, 1.0 + 0.6 * px, r);
   vec3 c = dye * dens * inside; float a = dens * inside;
-  // мембрана
-  float mw = max(mix(0.03, 0.016, uP.w), 1.15 * px);
-  float memb = smoothstep(1.0 - mw - px, 1.0 - mw + 0.3 * px, r) * inside;
-  float inkA = memb * mix(0.74, 0.5, uP.y);
-  // циста: многослойная стенка
+  // мембрана: толщина 1.0–1.6 px и плотность туши гуляют вдоль контура
+  float mwPx = mix(1.0, 1.65, nm) * mix(1.0, 0.75, uP.w);
+  float mw = mwPx * px;
+  float memb = smoothstep(1.0 - mw - px, 1.0 - mw + 0.25 * px, r) * inside;
+  float inkA = memb * mix(0.62, 0.86, n2) * mix(1.0, 0.6, uP.w) * mix(1.0, 0.8, uP.y);
+  vec3 inkC = mix(mix(uInk, dye, 0.25), uNeutral * 0.8, uP.y);
+  // циста: ещё два кольца стенки с шагом 2.5 px
   if (uP.z > 0.5) {
-    float l1 = 1.0 - smoothstep(0.0, 1.2 * px + 0.005, abs(r - 0.935));
-    float l2 = 1.0 - smoothstep(0.0, 1.2 * px + 0.005, abs(r - 0.872));
-    float wall = smoothstep(0.85, 0.87, r) * inside;
-    c += dye * 0.10 * wall * (1.0 - a); a += 0.10 * wall * (1.0 - a);
-    inkA = max(inkA, l1 * 0.48 + l2 * 0.32);
+    float r1 = 1.0 - mw - 2.5 * px, r2 = r1 - 2.5 * px;
+    float l1 = 1.0 - smoothstep(0.0, 0.9 * px, abs(r - r1));
+    float l2 = 1.0 - smoothstep(0.0, 0.9 * px, abs(r - r2));
+    float wall = step(r2, r) * inside;
+    c += dye * 0.08 * wall * (1.0 - a); a += 0.08 * wall * (1.0 - a);
+    c = inkC * (l1 * 0.45) + c * (1.0 - l1 * 0.45); a = l1 * 0.45 + a * (1.0 - l1 * 0.45);
+    c = inkC * (l2 * 0.25) + c * (1.0 - l2 * 0.25); a = l2 * 0.25 + a * (1.0 - l2 * 0.25);
   }
-  c = uInk * inkA + c * (1.0 - inkA); a = inkA + a * (1.0 - inkA);
-  // тонкая светлая линия преломления сразу под мембраной
-  float rim = (1.0 - smoothstep(0.0, 1.2 * px + 0.006, abs(r - (1.0 - mw - 2.2 * px)))) * inside * (1.0 - uP.y * 0.5) * 0.28;
-  c = vec3(1.0) * rim + c * (1.0 - rim); a = rim + a * (1.0 - rim);
-  // снаружи: капсула (слизь) и ореол фазового контраста
+  c = inkC * inkA + c * (1.0 - inkA); a = inkA + a * (1.0 - inkA);
+  // снаружи: капсула (слизь)
   float o = r - 1.0;
   float capW = uQ.x;
   if (capW > 0.0) {
@@ -124,12 +135,15 @@ void main(){
     float ga = gel * (0.07 + 0.05 * n1);
     c = dye * ga + c * (1.0 - ga); a = ga + a * (1.0 - ga);
     float gl = (1.0 - smoothstep(0.0, 1.3 * px, abs(o - capW + (n2 - 0.5) * 0.03))) * 0.2;
-    c = uInk * gl + c * (1.0 - gl); a = gl + a * (1.0 - gl);
+    c = inkC * gl + c * (1.0 - gl); a = gl + a * (1.0 - gl);
   }
-  float hs = o - capW;
-  float halo = hs > 0.0 ? exp(-hs / 0.12) * (0.42 + 0.3 * uQ.y) : 0.0;
-  halo *= smoothstep(0.0, 1.6 * px, hs) * (1.0 - smoothstep(uQ.z - 1.0 - 0.06, uQ.z - 1.0, o));
+  // ореол фазового контраста: светлая полоса 3–4 px сразу за контуром и едва заметная тень дальше
+  float hs = (o - capW) / px;
+  float halo = hs > 0.0 ? 0.30 * (1.0 - smoothstep(0.0, 4.0, hs)) * (1.0 + 0.7 * uQ.y) : 0.0;
+  halo *= smoothstep(0.0, 0.8, hs);
   c = vec3(1.0) * halo + c * (1.0 - halo); a = halo + a * (1.0 - halo);
+  float shade = 0.05 * smoothstep(3.5, 5.5, hs) * (1.0 - smoothstep(7.0, 12.0, hs));
+  c = uInk * shade + c * (1.0 - shade); a = shade + a * (1.0 - shade);
   gl_FragColor = vec4(c, a);
 }`;
 
@@ -183,9 +197,10 @@ uniform vec4 uS2W;
 uniform float uTime, uBreath, uCA, uVig, uVisc, uFogOn;
 uniform vec4 uLens0, uLens1, uLens2, uWave0, uWave1, uWave2;
 uniform vec3 uHaze;
+uniform vec2 uShake;
 vec2 lens(vec2 uv, vec4 L, vec2 asp){
   vec2 d = (uv - L.xy) * asp; float l = length(d);
-  float k = L.w * (1.0 - smoothstep(L.z * 0.55, L.z, l)) * 0.32;
+  float k = L.w * (1.0 - smoothstep(L.z * 0.55, L.z, l)) * 0.06;
   return -d / asp * k;
 }
 vec2 wave(vec2 uv, vec4 W, vec2 asp){
@@ -204,21 +219,25 @@ void main(){
     vec2 n2 = texture2D(uNoise, uv * asp * 4.1 - vec2(uTime * 0.04, 0.0)).ga - 0.5;
     dis += (n * 0.0045 + n2 * 0.0018) * uVisc;
   }
-  uv += dis;
+  uv += dis - uShake;
   vec2 w = vec2(uv.x * uS2W.x + uS2W.y, uv.y * uS2W.z + uS2W.w);
   float focus = 1.0;
   if (uFogOn > 0.5) focus = texture2D(uFog, (w / 20.0 + 0.5) / uFogSize).r;
   vec2 cc = uv - 0.5;
   float lc = length(cc * asp);
-  vec2 ca = normalize(cc + 1e-6) / uRes * uCA * smoothstep(0.32, 0.85, lc);
-  vec3 sharp;
-  if (uCA > 0.0) sharp = vec3(texture2D(uScene, uv + ca).r, texture2D(uScene, uv).g, texture2D(uScene, uv - ca).b);
-  else sharp = texture2D(uScene, uv).rgb;
+  float caz = smoothstep(0.8, 1.0, lc);
+  vec3 sharp = texture2D(uScene, uv).rgb;
+  if (uCA > 0.0 && caz > 0.0) {
+    vec2 ca = normalize(cc + 1e-6) / uRes * uCA * caz;
+    vec3 fr = vec3(texture2D(uScene, uv + ca).r, sharp.g, texture2D(uScene, uv - ca).b);
+    sharp = mix(sharp, fr, 0.5);
+  }
   float defocus = clamp((1.0 - focus) * 1.15 + uBreath + uVisc * 0.08, 0.0, 1.0);
   vec3 col = sharp;
   if (defocus > 0.001) col = mix(sharp, texture2D(uBlur, uv).rgb, defocus);
   col = mix(col, uHaze, (1.0 - focus) * 0.12);
-  float vig = smoothstep(0.5, 1.2, lc * 1.18);
+  float lcn = lc / (0.5 * sqrt(asp.x * asp.x + 1.0));
+  float vig = smoothstep(0.55, 1.1, lcn);
   col *= 1.0 - vig * uVig;
   col += (texture2D(uNoise, gl_FragCoord.xy / 128.0).b - 0.5) * (1.6 / 255.0);
   gl_FragColor = vec4(col, 1.0);
@@ -310,7 +329,7 @@ export class WebGLRenderer {
     // 2 — высокое, 1 — среднее, 0 — низкое (разрешение канваса меняет main.js)
     this.level = level;
     this.blurIters = level >= 2 ? 2 : 1;
-    this.ca = level >= 1 ? 1.4 : 0;
+    this.ca = level >= 1 ? 0.9 : 0;
     this.bgEvery = level >= 2 ? 4 : 8;
   }
 
@@ -413,7 +432,7 @@ export class WebGLRenderer {
     const w2c = this.w2c || (this.w2c = new Float32Array(4));
     w2c[0] = (2 * view.scale) / cw; w2c[1] = (2 * view.ox) / cw - 1; w2c[2] = (-2 * view.scale) / ch; w2c[3] = 1 - (2 * view.oy) / ch;
     const trem = this.trem || (this.trem = new Float32Array(2));
-    trem[0] = (2 * scene.tremble.x) / cw; trem[1] = (-2 * scene.tremble.y) / ch;
+    trem[0] = 0; trem[1] = 0; // дрожь чашки — общим сдвигом в пост-проходе (вместе с колониями)
     const s2w = this.s2w || (this.s2w = new Float32Array(4));
     s2w[0] = cw / view.scale; s2w[1] = -view.ox / view.scale; s2w[2] = -ch / view.scale; s2w[3] = (ch - view.oy) / view.scale;
     const pxU = view.scale * dpr;
@@ -461,6 +480,8 @@ export class WebGLRenderer {
       gl.uniform3fv(P0.u.uDye0, RGB.strains[0]); gl.uniform3fv(P0.u.uDye1, RGB.strains[1]);
       gl.uniform3fv(P0.u.uDye2, RGB.strains[2]); gl.uniform3fv(P0.u.uDye3, RGB.strains[3]);
       gl.uniform3fv(P0.u.uLampC, RGB.lampCenter); gl.uniform3fv(P0.u.uLampE, RGB.lampEdge); gl.uniform3fv(P0.u.uInk, RGB.ink);
+      gl.uniform3fv(P0.u.uTint0, RGB.tints[0]); gl.uniform3fv(P0.u.uTint1, RGB.tints[1]);
+      gl.uniform3fv(P0.u.uTint2, RGB.tints[2]); gl.uniform3fv(P0.u.uTint3, RGB.tints[3]);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     // ---- сцена ----
@@ -477,10 +498,10 @@ export class WebGLRenderer {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const S = this.atlas.sprites;
-    if (!this.skip.spr) { scene.emitUnder(this.q, S); this.flushSprites(); }
+    // микробы — под мембранами: прибывающие «вливаются» в клетку, а не наползают на неё
+    if (!this.skip.spr) { scene.emitUnder(this.q, S); scene.emitMicrobes(this.q, S, alpha); this.flushSprites(); }
     if (!this.skip.cells) this.drawCells(scene, view, pxU);
     if (!this.skip.spr) { scene.emitInterior(this.q, S);
-    scene.emitMicrobes(this.q, S, alpha);
     scene.emitTop(this.q, S, view);
     this.flushSprites(); }
     gl.disable(gl.BLEND);
@@ -528,10 +549,11 @@ export class WebGLRenderer {
     gl.uniform1f(P.u.uTime, scene.time);
     gl.uniform1f(P.u.uBreath, breath);
     gl.uniform1f(P.u.uCA, this.ca * dpr);
-    gl.uniform1f(P.u.uVig, 0.2);
+    gl.uniform1f(P.u.uVig, 0.15);
     gl.uniform1f(P.u.uVisc, scene.visc);
     gl.uniform1f(P.u.uFogOn, scene.fogOn ? 1 : 0);
     gl.uniform3f(P.u.uHaze, 0.94, 0.92, 0.88);
+    gl.uniform2f(P.u.uShake, scene.tremble.x / cw, -scene.tremble.y / ch);
     // линзы капель антибиотика и волны захвата (в uv)
     const uvx = (x) => view.sx(x) / cw, uvy = (y) => 1 - view.sy(y) / ch;
     const nd = scene.drops.length;
@@ -575,7 +597,7 @@ export class WebGLRenderer {
       const b = bodies[i];
       const c = sim.cells[b.id];
       const capW = c.spec === 'capsule' ? 0.3 : c.upgrading && c.upgrading.kind === 'capsule' ? 0.3 * (1 - c.upgrading.t / c.upgrading.total) : 0;
-      const outR = 1 + capW + 0.42;
+      const outR = 1 + capW + Math.max(0.22, 13 / (b.R * pxU));
       ext[i] = outR;
       let o = i * V * stride;
       d[o] = b.x; d[o + 1] = b.y; d[o + 2] = 0; o += 3;
@@ -592,6 +614,7 @@ export class WebGLRenderer {
     gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1);
     gl.uniform4fv(P.u.uW2C, this.w2c); gl.uniform2fv(P.u.uTrem, this.trem);
     gl.uniform3fv(P.u.uInk, RGB.ink);
+    gl.uniform3fv(P.u.uNeutral, RGB.neutral);
     gl.uniform1f(P.u.uTime, scene.time);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texNoise); gl.uniform1i(P.u.uNoise, 0);
     for (let i = 0; i < bodies.length; i++) {
@@ -613,6 +636,7 @@ export class WebGLRenderer {
       const hl = Math.min(1, scene.highlight.get(b.id) || 0);
       gl.uniform4f(P.u.uQ, capW, hl, ext[i], 0);
       gl.uniform1f(P.u.uPx, 1 / (b.R * pxU));
+      gl.uniform4f(P.u.uNuc, b.nuc.x, b.nuc.y, 0.3 + 0.03 * c.level, 0);
       gl.drawElements(gl.TRIANGLES, this.cellIdx, gl.UNSIGNED_SHORT, 0);
     }
   }

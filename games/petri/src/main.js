@@ -13,7 +13,7 @@ import { Overlay } from './render/overlay.js';
 import { Audio } from './audio.js';
 import { Input } from './ui/input.js';
 import { Tutorial } from './ui/tutorial.js';
-import { buildDOM, renderMenu, renderCampaign, setupHUD, updateHUD, renderJournal, syncSound, syncQuick, toast } from './ui/dom.js';
+import { buildDOM, renderMenu, renderCampaign, setupHUD, updateHUD, renderJournal, syncSound, syncQuick, toast, drawPreview } from './ui/dom.js';
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem('petri.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -122,11 +122,27 @@ class App {
     this.screen = name;
     document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === name));
     document.getElementById('hud').classList.toggle('on', name === 'game' || name === 'pause');
+    document.getElementById('hud').classList.toggle('paused', name === 'pause');
     document.getElementById('btnSoundMenu').style.display = name === 'menu' ? '' : 'none';
     if (name === 'menu') renderMenu(this);
     if (name === 'campaign') renderCampaign(this);
+    if (name === 'quick') drawPreview(this);
+    // на титульном листе демо-чашка вписывается в окно между карточкой и кнопками
+    const field = name === 'menu' ? this.menuField() : null;
+    if ((field && JSON.stringify(field) !== JSON.stringify(this.view.override)) || (!field && this.view.override)) {
+      this.view.override = field;
+      this.onResize();
+    }
     if (name !== 'game' && name !== 'pause') { this.abilityMode = null; this.overlay.radial = null; this.input && this.input.reset(); }
     else if (name === 'pause') { this.overlay.closeRadial(); this.input && this.input.reset(); }
+  }
+
+  menuField() {
+    const label = document.querySelector('#menu .label'), acts = document.querySelector('#menu .menu-actions');
+    if (!label || !acts) return null;
+    const a = label.getBoundingClientRect(), b = acts.getBoundingClientRect();
+    if (b.top - a.bottom < 120) return null;
+    return { top: Math.round(a.bottom + 16), bottom: Math.round(window.innerHeight - b.top + 16) };
   }
 
   toMenu() {

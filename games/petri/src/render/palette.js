@@ -8,6 +8,8 @@ export const CSS = {
   ink2: '#6f6a60',
   neutral: '#7d8577',
   strains: ['#2d5f9e', '#c94f7c', '#c8642c', '#2e8a68'],
+  // тон биоплёнки в центре колонии на свету лампы (краситель, разведённый в среде)
+  tints: ['#cdd9e8', '#f1cfdc', '#f2d3bb', '#d2e6db'],
 };
 export const RGB = {
   lampCenter: hex(CSS.lampCenter),
@@ -16,6 +18,7 @@ export const RGB = {
   ink2: hex(CSS.ink2),
   neutral: hex(CSS.neutral),
   strains: CSS.strains.map(hex),
+  tints: CSS.tints.map(hex),
 };
 // более тёмные версии красителя для цифр на светлом фоне
 export const CSS_TEXT = ['#244d82', '#a53c63', '#a14d1f', '#226b51'];

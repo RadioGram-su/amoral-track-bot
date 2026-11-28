@@ -33,9 +33,9 @@ export class CanvasRenderer {
       let best = -1, bv = -1, sec = -1;
       for (let s = 0; s < 4; s++) { const v = d[i * 4 + s] / 127.5 - 1; if (v > bv) { sec = bv; bv = v; best = s; } else if (v > sec) sec = v; }
       if (bv <= 0) { o[i * 4 + 3] = 0; continue; }
-      const c = RGB.strains[best];
+      const c = RGB.tints[best];
       const ring = Math.exp(-bv * 22);
-      let a = Math.min(1, bv / 0.02) * (0.12 + 0.14 * ring);
+      let a = Math.min(1, bv / 0.05) * (0.8 + 0.1 * ring);
       let r = c[0], g = c[1], b = c[2];
       if (sec > -0.002 && bv - sec < 0.012) { r = g = b = 0.14; a = 0.32; }
       o[i * 4] = r * 255; o[i * 4 + 1] = g * 255; o[i * 4 + 2] = b * 255; o[i * 4 + 3] = a * 255;
@@ -58,6 +58,7 @@ export class CanvasRenderer {
     const col = scene.colony;
     if (this.colVersion !== col.version || this.colRef !== col) { this.colRef = col; this.buildColony(col); }
     ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(this.colCanvas, -5, -5, col.gw * 10, col.gh * 10);
     // облачка лизиса
     for (const p of scene.puffs) {
@@ -158,7 +159,10 @@ export class CanvasRenderer {
       tctx.globalCompositeOperation = 'source-over';
       tctx.clearRect(0, 0, t.width, t.height);
       tctx.imageSmoothingEnabled = true;
+      tctx.imageSmoothingQuality = 'high';
+      tctx.filter = 'blur(5px)';
       tctx.drawImage(sm, 0, 0, t.width, t.height);
+      tctx.filter = 'none';
       tctx.fillStyle = 'rgba(240,235,226,0.18)'; tctx.fillRect(0, 0, t.width, t.height);
       // маска: альфа = 1 − фокус
       const fc = this.fogCanvas;

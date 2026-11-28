@@ -27,6 +27,9 @@ function spr(S, base, i) {
   return t[i];
 }
 
+// растекание капли: критически демпфированная пружина, ~1.2 с
+function spread(t) { const w = 5; return Math.max(0.06, 1 - (1 + w * t) * Math.exp(-w * t)); }
+
 // старение эффектов: удаление перестановкой с концом (без splice), мёртвые — обратно в пул
 function ageArr(arr, life, dt, pool) {
   for (let i = arr.length - 1; i >= 0; i--) {
@@ -90,16 +93,31 @@ export class Scene {
     if (this.bodies) for (const b of this.bodies) b.setNodes(nodes);
   }
 
+  // стекло: в мировых координатах и только внутри чашки; пузырьки не ложатся на клетки
   makeDecor(seed) {
     const r = srand(seed * 13 + 5);
+    const W = this.sim.W, H = this.sim.H, cells = this.sim.cells;
     this.decor = [];
-    // один крупный пузырь у края и пара мелких
-    const edge = r() < 0.5 ? 0.04 + r() * 0.05 : 0.91 + r() * 0.05;
-    this.decor.push({ kind: 'bubble', u: edge, v: 0.15 + r() * 0.7, s: 1.1 + r() * 0.5, rot: 0, du: 0, dv: (r() - 0.5) * 0.001 });
-    for (let i = 0; i < 2; i++) this.decor.push({ kind: 'bubble', u: r(), v: r(), s: 0.22 + r() * 0.2, rot: 0, du: (r() - 0.5) * 0.002, dv: (r() - 0.5) * 0.002 });
-    for (let i = 0; i < 16; i++) this.decor.push({ kind: 'dust' + (i % 3), u: r(), v: r(), s: 0.5 + r() * 1.2, rot: r() * TAU, du: 0, dv: 0 });
-    for (let i = 0; i < 2; i++) this.decor.push({ kind: 'fiber', u: r(), v: r(), s: 0.9 + r() * 0.8, rot: r() * TAU, du: 0, dv: 0 });
-    for (let i = 0; i < 2; i++) this.decor.push({ kind: 'scratch', u: r(), v: r(), s: 1.2 + r() * 1.5, rot: (r() - 0.5) * 1.2, du: 0, dv: 0 });
+    const free = (x, y, rad) => cells.every((c) => Math.hypot(c.x - x, c.y - y) > rad + B.radius[3] * 1.2 + 8);
+    const place = (rad, tries, edgeBias) => {
+      for (let t = 0; t < tries; t++) {
+        let x = rad + r() * (W - 2 * rad), y = rad + r() * (H - 2 * rad);
+        if (edgeBias) x = r() < 0.5 ? rad + 4 + r() * 30 : W - rad - 4 - r() * 30;
+        if (free(x, y, rad)) return { x, y };
+      }
+      return null;
+    };
+    const big = 1.0 + r() * 0.45;
+    let p = place(36.5 * big, 60, true);
+    if (p) this.decor.push({ kind: 'bubble', x: p.x, y: p.y, s: big, rot: 0, ph: r() * 6 });
+    for (let i = 0; i < 2; i++) {
+      const sm = 0.2 + r() * 0.18;
+      p = place(36.5 * sm, 40, false);
+      if (p) this.decor.push({ kind: 'bubble', x: p.x, y: p.y, s: sm, rot: 0, ph: r() * 6 });
+    }
+    for (let i = 0; i < 16; i++) this.decor.push({ kind: 'dust' + (i % 3), x: 10 + r() * (W - 20), y: 10 + r() * (H - 20), s: 0.5 + r() * 1.1, rot: r() * TAU, ph: 0 });
+    for (let i = 0; i < 2; i++) this.decor.push({ kind: 'fiber', x: 150 + r() * (W - 300), y: 150 + r() * (H - 300), s: 0.8 + r() * 0.6, rot: r() * TAU, ph: 0 });
+    for (let i = 0; i < 2; i++) this.decor.push({ kind: 'scratch', x: 180 + r() * (W - 360), y: 120 + r() * (H - 240), s: 1.0 + r() * 1.1, rot: (r() - 0.5) * 1.2, ph: 0 });
   }
 
   // копия позиций до шага симуляции — для интерполяции
@@ -154,7 +172,7 @@ export class Scene {
           const big = e.from >= 0 || s.cells[e.cell].level >= 2;
           if (big && !this.reduced) {
             const a = Math.random() * TAU;
-            this.tremble.vx += Math.cos(a) * 36; this.tremble.vy += Math.sin(a) * 36;
+            this.tremble.vx += Math.cos(a) * 30; this.tremble.vy += Math.sin(a) * 30;
             this.waves.push({ x: b.x, y: b.y, t: 0 });
           }
           break;
@@ -256,9 +274,9 @@ export class Scene {
         if (rr > 0.62) { m.x *= 0.62 / rr; m.y *= 0.62 / rr; m.a += Math.PI * 0.5; }
         m.ph += dt * 12;
       }
-      b.nuc.x = 0.08 * this.noise2(b.id * 1.7, time * 0.05);
-      b.nuc.y = 0.08 * this.noise2(b.id * 1.7 + 40, time * 0.05);
-      b.flagPh += dt * (c.type === 'flagellar' ? 9 : 6);
+      b.nuc.x = b.nuc.bx + 0.05 * this.noise2(b.id * 1.7, time * 0.05);
+      b.nuc.y = b.nuc.by + 0.05 * this.noise2(b.id * 1.7 + 40, time * 0.05);
+      b.flagPh += dt * 16 * (0.3 + 0.7 * b.flow);
       for (let i = b.food.length - 1; i >= 0; i--) { b.food[i].t += dt; if (b.food[i].t > 3.2) b.food.splice(i, 1); }
       if (b.owner !== c.owner) b.owner = c.owner;
     }
@@ -277,7 +295,7 @@ export class Scene {
     // эффекты
     ageArr(this.puffs, 3.2, dt, this.puffPool || (this.puffPool = []));
     ageArr(this.pops, 0.25, dt, this.popPool || (this.popPool = []));
-    ageArr(this.rings, 2.6, dt, null); ageArr(this.waves, 1.4, dt, null);
+    ageArr(this.rings, 4.2, dt, null); ageArr(this.waves, 1.4, dt, null);
     for (let i = this.drops.length - 1; i >= 0; i--) { const d = this.drops[i]; d.t += dt; if (d.t > d.fall + 0.05) this.drops.splice(i, 1); }
     for (let i = this.nutr.length - 1; i >= 0; i--) {
       const d = this.nutr[i]; const prev = d.t; d.t += dt;
@@ -302,7 +320,9 @@ export class Scene {
       T.x += T.vx * th; T.y += T.vy * th;
     }
     if (!Number.isFinite(T.x + T.y + T.vx + T.vy)) { T.x = T.y = T.vx = T.vy = 0; }
-    for (const d of this.decor) { d.u += d.du * dt; d.v += d.dv * dt; if (d.kind === 'bubble') { d.du += (Math.random() - 0.5) * 0.0004 * dt; d.dv += (Math.random() - 0.5) * 0.0004 * dt; d.du *= 0.999; d.dv *= 0.999; } }
+    T.x = Math.max(-2, Math.min(2, T.x)); T.y = Math.max(-2, Math.min(2, T.y));
+    // пузырьки едва заметно покачиваются под покровным стеклом
+    for (const d of this.decor) if (d.kind === 'bubble') d.ph += dt * 0.15;
     for (const b of this.bodies) b.buildOutline();
   }
 
@@ -311,17 +331,16 @@ export class Scene {
     const s = this.sim;
     // облачка красителя: диффузия — радиус ~ √t, плотность ~ 1/r²
     for (const p of this.puffs) {
-      const r = 2.4 + 6.5 * Math.sqrt(p.t);
-      const a = Math.min(1, p.t / 0.08) * 0.55 * p.k * (2.4 * 2.4 * 2.2) / (r * r + 2.4 * 2.4 * 1.2);
+      const r = 3 + 8.2 * Math.sqrt(p.t);
+      const a = Math.min(1, p.t / 0.08) * 0.62 * p.k * (3 * 3 * 2.2) / (r * r + 3 * 3 * 1.2);
       const f = this.fogFade(p.x, p.y, p.s);
       if (f > 0.02) q(S.puff, p.x, p.y, 0, r / 10, r / 10, strainRGB(p.s), a, 0, 0, f);
     }
     // след антибиотика: среда светлеет внутри диска
     for (const r of this.rings) {
-      const R = B.abilities.antibiotic.radius;
-      const e = Math.min(1, r.t / 0.7);
-      const fade = r.t < 1 ? 1 : Math.max(0, 1 - (r.t - 1) / 1.6);
-      q(S.puff, r.x, r.y, 0, (R * easeOut(e) * 1.15) / 16, (R * easeOut(e) * 1.15) / 16, WHITE, 0.32 * fade, 0, 0, 1);
+      const R = B.abilities.antibiotic.radius * spread(r.t);
+      const fade = r.t < 3 ? 1 : Math.max(0, 1 - (r.t - 3) / 1.2);
+      q(S.puff, r.x, r.y, 0, (R * 1.12) / 16, (R * 1.12) / 16, WHITE, 0.2 * fade, 0, 0, 1);
     }
     // нити симбионтов
     const cells = s.cells;
@@ -341,21 +360,22 @@ export class Scene {
       const f = this.fogFade(b.x, b.y, c.owner);
       // жгутики жгутиковой клетки
       if (c.type === 'flagellar') {
-        for (let j = 0; j < 4; j++) {
-          const a = j * 1.57 + b.id + 0.25 * Math.sin(this.time * 0.4 + j);
+        for (let j = 0; j < 3; j++) {
+          const a = j * 2.09 + b.id * 0.7 + 0.22 * Math.sin(this.time * 0.35 + j * 1.7);
           const r = b.radiusAt(a) - 1;
-          const fr = Math.floor((b.flagPh + j * 2.1) % 8 + 8) % 8;
-          q(spr(S, 'flag', fr), b.x + Math.cos(a) * r, b.y + Math.sin(a) * r, a, 1.15, 1.25, col, 0, 1, 0.8, f);
+          const fr = Math.floor((b.flagPh + j * 2.7) % 8 + 8) % 8;
+          const len = (1.35 + 0.15 * j) * b.R;
+          q(spr(S, 'flag', fr), b.x + Math.cos(a) * r, b.y + Math.sin(a) * r, a, len / 38, 0.8, col, 0.7, 0.3, 0.35, f);
         }
       }
       // реснички хеморецептора: метахрональная волна
       if (c.type === 'chemo') {
-        const nC = this.quality >= 2 ? 30 : 18;
+        const nC = this.quality >= 2 ? 22 : 14;
         for (let j = 0; j < nC; j++) {
-          const a0 = (j / nC) * TAU;
+          const a0 = (j / nC) * TAU + b.id;
           const r = b.radiusAt(a0) - 0.5;
-          const a = a0 + 0.45 * Math.sin(this.time * 5 - j * 0.7);
-          q(S.cilium, b.x + Math.cos(a0) * r, b.y + Math.sin(a0) * r, a, 0.85, 1, col, 0, 0.8, 0, f);
+          const a = a0 + 0.4 * Math.sin(this.time * 5 - j * 0.9);
+          q(S.cilium, b.x + Math.cos(a0) * r, b.y + Math.sin(a0) * r, a, (b.R * 0.17) / 7, 0.75, col, 0.65, 0.4, 0.2, f);
         }
       }
     }
@@ -431,20 +451,20 @@ export class Scene {
       }
       // веретено деления (делящийся тип и во время митоза)
       const m = b.mitosis;
-      const spindle = c.type === 'divider' ? 0.55 : 0;
+      const spindle = c.type === 'divider' ? 0.8 : 0;
       const mp = m ? Math.sin(Math.PI * Math.min(1, m.t / m.dur)) : 0;
       const sp = Math.max(spindle, mp);
       const phi = m ? m.phi : t * 0.07 + b.id;
       if (sp > 0.05) {
         const pole = R * (0.42 + 0.12 * mp);
         const ax = Math.cos(phi) * pole, ay = Math.sin(phi) * pole;
-        for (let k = -2; k <= 2; k++) {
-          const bulge = k * R * 0.085;
+        for (let k = -3; k <= 3; k++) {
+          const bulge = k * R * 0.07;
           const mx = b.x - Math.sin(phi) * bulge, my = b.y + Math.cos(phi) * bulge;
           for (let sgn = -1; sgn <= 1; sgn += 2) {
             const x0 = b.x + ax * sgn, y0 = b.y + ay * sgn;
             const L = Math.hypot(mx - x0, my - y0);
-            q(S.line, x0, y0, Math.atan2(my - y0, mx - x0), L / 8, 0.32, col, 0, 0.32 * sp * dens, 0, 1);
+            q(S.line, x0, y0, Math.atan2(my - y0, mx - x0), L / 8, 0.28, col, 0.25 * sp * dens, 0.3 * sp * dens, 0, 1);
           }
         }
       }
@@ -501,16 +521,15 @@ export class Scene {
     // капля антибиотика падает: из-за фокуса — большая и бледная, затем собирается
     for (const d of this.drops) {
       const p = Math.min(1, d.t / d.fall);
-      const sc = (2.4 - 1.5 * p * p) * 1.1;
-      q(S.drop, d.x, d.y, 0, sc, sc, WHITE, 0, 0.35 + 0.45 * p, 0.25 + 0.5 * p, 0.25 + 0.75 * p);
+      const sc = (2.2 - 1.3 * p * p) * 1.1;
+      q(S.drop, d.x, d.y, 0, sc, sc, WHITE, 0, 0.12 + 0.18 * p, 0.35 + 0.35 * p, 0.3 + 0.7 * p);
     }
     // мениск растекающейся капли
     for (const r of this.rings) {
-      const R = B.abilities.antibiotic.radius;
-      const e = easeOut(Math.min(1, r.t / 0.75));
-      const fade = r.t < 0.9 ? 1 : Math.max(0, 1 - (r.t - 0.9) / 1.7);
-      const sc = (R * (0.12 + 0.88 * e)) / 118;
-      q(S.ring, r.x, r.y, 0, sc, sc, [0.85, 0.85, 0.8], 0.4, 0.55 * fade, 0.7 * fade, fade);
+      const R = B.abilities.antibiotic.radius * spread(r.t);
+      const fade = r.t < 1.4 ? 1 : Math.max(0, 1 - (r.t - 1.4) / 1.4);
+      const sc = R / 118;
+      if (fade > 0) q(S.ring, r.x, r.y, 0, sc, sc, WHITE, 0, 0.45 * fade, 0.3 * fade, 1);
     }
     // питательная капля
     for (const d of this.nutr) {
@@ -520,11 +539,10 @@ export class Scene {
       const a = p < 0.55 ? 0.3 + 0.7 * easeOut(p / 0.55) : Math.max(0, 1 - (p - 0.55) / 0.55);
       if (sc > 0) q(S.drop, b.x - 4, b.y - 6 + (p < 0.55 ? -18 * (1 - p / 0.55) : 0), 0, sc, sc, WHITE, 0, 0.55, 0.75, a);
     }
-    // стекло: пузырьки, пылинки, волокна, царапины (в экранных координатах)
-    const W = view.wx(view.cssW) - view.wx(0), H = view.wy(view.cssH) - view.wy(0);
-    const x0 = view.wx(0), y0 = view.wy(0);
+    // стекло: пузырьки, пылинки, волокна, царапины (внутри чашки)
+    void view;
     for (const d of this.decor) {
-      const x = x0 + (((d.u % 1) + 1) % 1) * W, y = y0 + (((d.v % 1) + 1) % 1) * H;
+      const x = d.x + (d.kind === 'bubble' ? Math.sin(d.ph) * 1.5 : 0), y = d.y + (d.kind === 'bubble' ? Math.cos(d.ph * 0.8) * 1.2 : 0);
       if (d.kind === 'bubble') q(S.bubble, x, y, 0, d.s, d.s, WHITE, 0, 0.72, 0.85, 0.9);
       else if (d.kind === 'fiber') q(S.fiber, x, y, d.rot, d.s, d.s, RGB.ink, 0, 0.32, 0.5, 1);
       else if (d.kind === 'scratch') q(S.scratch, x, y, d.rot, d.s, d.s, WHITE, 0, 0.18, 0.55, 1);

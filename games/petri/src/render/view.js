@@ -8,9 +8,11 @@ export const LANDSCAPE_MQ = '(orientation: landscape) and (max-height: 600px)';
 export function isSideLayout() {
   try { return typeof window !== 'undefined' && window.matchMedia && window.matchMedia(LANDSCAPE_MQ).matches; } catch (e) { return false; }
 }
-function field(cssW, cssH, safeTop = 0, safeBottom = 0) {
+function field(cssW, cssH, safeTop = 0, safeBottom = 0, override = null) {
+  if (override) return { top: override.top, bottom: override.bottom, left: 8, fw: cssW - 16, fh: cssH - override.top - override.bottom };
   const side = isSideLayout();
-  const top = HUD_TOP + safeTop, bottom = (side ? 8 : HUD_BOTTOM) + safeBottom;
+  // снизу под чашкой — полоса 22 px для шкалы «10 мкм» и подписи объектива
+  const top = HUD_TOP + safeTop, bottom = (side ? 30 : HUD_BOTTOM + 22) + safeBottom;
   return { top, bottom, left: 8, fw: cssW - 16 - (side ? SIDE_HUD : 0), fh: cssH - top - bottom };
 }
 
@@ -33,7 +35,7 @@ export class View {
     this.cssW = cssW; this.cssH = cssH; this.dpr = dpr;
     if (worldH) this.worldH = worldH;
     this.safeTop = insets.top || 0; this.safeBottom = insets.bottom || 0;
-    const { top, fw, fh, left } = field(cssW, cssH, this.safeTop, this.safeBottom);
+    const { top, fw, fh, left } = field(cssW, cssH, this.safeTop, this.safeBottom, this.override);
     this.scale = Math.min(fw / 1000, fh / this.worldH);
     this.ox = left + (fw - 1000 * this.scale) / 2;
     this.oy = top + (fh - this.worldH * this.scale) / 2;

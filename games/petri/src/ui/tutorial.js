@@ -67,11 +67,21 @@ export class Tutorial {
     if (text && x != null) {
       const v = this.app.view;
       const w = el.offsetWidth || 240, h = el.offsetHeight || 80;
-      const top = v.oy + 6, bottom = v.cssH - 114 - h;
-      let ny = y + r + 22;                       // под якорем
-      if (ny > bottom) ny = y - r - 22 - h;      // не помещается — над якорем
-      ny = Math.max(top, Math.min(bottom, ny));
+      const top = v.oy + 6, bottom = v.cssH - 134 - h;
       const nx = Math.max(12, Math.min(v.cssW - w - 12, x - w / 2));
+      // под якорем или над ним — где меньше клеток ближе 40 px к плашке
+      const sim = this.app.sim, scene = this.app.scene;
+      const crowd = (yy) => {
+        let n = 0;
+        for (const c of sim.cells) {
+          const cx = v.sx(c.x), cy = v.sy(c.y), cr = scene.bodies[c.id].R * v.scale + 40;
+          const qx = Math.max(nx, Math.min(nx + w, cx)), qy = Math.max(yy, Math.min(yy + h, cy));
+          if (Math.hypot(cx - qx, cy - qy) < cr) n++;
+        }
+        return n;
+      };
+      const below = Math.max(top, Math.min(bottom, y + r + 22)), above = Math.max(top, Math.min(bottom, y - r - 22 - h));
+      const ny = crowd(below) <= crowd(above) ? below : above;
       el.style.left = `${nx}px`; el.style.top = `${ny}px`;
     }
   }

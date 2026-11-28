@@ -27,12 +27,24 @@ function rodPath(ctx, x0, y0, len, w) {
 function defs() {
   const D = [];
   const PX = 4; // px атласа на мировую единицу для мелочи
-  // микроб: тело-палочка + жгутик (8 фаз биения), смотрит вдоль +x
+  // микроб: тело-палочка + окрашенный жгутик (~1.4 длины тела, 8 фаз биения), смотрит вдоль +x
   for (let f = 0; f < 8; f++) {
     D.push({
-      name: 'microbe' + f, w: 92, h: 30, ux: 64, uy: 15, scale: PX,
+      name: 'microbe' + f, w: 112, h: 30, ux: 84, uy: 15, scale: PX,
       draw(ctx, ch) {
-        const bx = 46, by = 15, len = 40, wd = 15;
+        const bx = 64, by = 15, len = 40, wd = 15;
+        const flag = (lw, alpha) => {
+          const ph = (f / 8) * TAU;
+          let px = bx + 2, py = by;
+          for (let i = 1; i <= 48; i++) {
+            const t = i / 48;
+            const x = bx + 2 - t * 58;
+            const y = by + Math.sin(t * 10.5 - ph) * (0.8 + t * 5.5);
+            ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y);
+            ctx.lineWidth = lw * (1 - t * 0.55); ctx.lineCap = 'round'; ctx.strokeStyle = `rgba(255,255,255,${alpha})`; ctx.stroke();
+            px = x; py = y;
+          }
+        };
         if (ch === 'dye') {
           rodPath(ctx, bx, by, len, wd);
           const g = ctx.createLinearGradient(bx, 0, bx + len, 0);
@@ -40,19 +52,11 @@ function defs() {
           g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.22, 'rgba(255,255,255,0.62)');
           g.addColorStop(0.5, 'rgba(255,255,255,0.5)'); g.addColorStop(0.78, 'rgba(255,255,255,0.62)'); g.addColorStop(1, 'rgba(255,255,255,0.95)');
           ctx.fillStyle = g; ctx.fill();
+          flag(2.6, 0.6);
         } else if (ch === 'ink') {
           rodPath(ctx, bx, by, len, wd);
           ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.stroke();
-          // жгутик: синусоида, амплитуда растёт к концу
-          ctx.beginPath();
-          const ph = (f / 8) * TAU;
-          for (let i = 0; i <= 40; i++) {
-            const t = i / 40;
-            const x = bx + 1 - t * 44;
-            const y = by + Math.sin(t * 9.5 - ph) * (1 + t * 5.5);
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          }
-          ctx.lineWidth = 1.7; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.stroke();
+          flag(1.2, 0.3);
         } else {
           rodPath(ctx, bx - 3, by, len + 6, wd + 7);
           ctx.filter = 'blur(2.4px)'; ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fill(); ctx.filter = 'none';
@@ -93,7 +97,7 @@ function defs() {
         ctx.beginPath();
         for (let i = 0; i <= 48; i++) {
           const a = (i / 48) * TAU;
-          const lob = L === 3 ? 0.09 * Math.cos(3 * a + 0.6) + 0.04 * Math.cos(5 * a) : L === 2 ? 0.05 * Math.cos(2 * a) : 0.02 * Math.cos(3 * a);
+          const lob = L === 3 ? 0.09 * Math.cos(3 * a + 0.6) + 0.04 * Math.cos(5 * a) : L === 2 ? 0.06 * Math.cos(2 * a) + 0.025 * Math.cos(5 * a + 1) : 0.04 * Math.cos(2 * a + 0.4) + 0.025 * Math.cos(3 * a);
           const r = R * (1 + lob);
           const x = 48 + Math.cos(a) * r, y = 48 + Math.sin(a) * r;
           if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
@@ -112,7 +116,7 @@ function defs() {
         // ядрышки
         const nn = L;
         for (let i = 0; i < nn; i++) {
-          const a = i * 2.3 + 0.7, r = nn === 1 ? 6 : 13;
+          const a = i * 2.3 + 0.7, r = nn === 1 ? 11 : 13;
           ctx.beginPath(); ctx.arc(48 + Math.cos(a) * r, 48 + Math.sin(a) * r, 8 - L, 0, TAU);
           ctx.fillStyle = 'rgba(255,255,255,1)'; ctx.fill();
         }
@@ -120,7 +124,7 @@ function defs() {
       } else if (ch === 'ink') {
         shape(); ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.stroke();
         for (let i = 0; i < L; i++) {
-          const a = i * 2.3 + 0.7, r = L === 1 ? 6 : 13;
+          const a = i * 2.3 + 0.7, r = L === 1 ? 11 : 13;
           ctx.beginPath(); ctx.arc(48 + Math.cos(a) * r, 48 + Math.sin(a) * r, 8 - L, 0, TAU);
           ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.stroke();
         }
@@ -180,12 +184,10 @@ function defs() {
     for (let i = 0; i <= 8; i++) { const t = i / 8; g.addColorStop(t, `rgba(255,255,255,${Math.exp(-t * t * 4.5).toFixed(3)})`); }
     ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
   } });
-  // кольцо мениска
+  // мениск растекающейся капли: тёмная кромка и светлая полоса внутри (в мировых ед.: R=118)
   D.push({ name: 'ring', w: 256, h: 256, ux: 128, uy: 128, scale: 1, draw(ctx, ch) {
-    ctx.beginPath(); ctx.arc(128, 128, 118, 0, TAU);
-    if (ch === 'ink') { ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.stroke(); }
-    else if (ch === 'halo') { ctx.lineWidth = 9; ctx.filter = 'blur(3px)'; ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.arc(128, 128, 112, 0, TAU); ctx.stroke(); ctx.filter = 'none'; }
-    else { ctx.lineWidth = 14; ctx.filter = 'blur(5px)'; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.stroke(); ctx.filter = 'none'; }
+    if (ch === 'ink') { ctx.beginPath(); ctx.arc(128, 128, 118, 0, TAU); ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,255,255,1)'; ctx.stroke(); }
+    else if (ch === 'halo') { ctx.beginPath(); ctx.arc(128, 128, 113.5, 0, TAU); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,1)'; ctx.stroke(); }
   } });
   // прозрачная капля с бликом
   D.push({ name: 'drop', w: 128, h: 128, ux: 64, uy: 64, scale: 2, draw(ctx, ch) {
@@ -201,21 +203,29 @@ function defs() {
       ctx.beginPath(); ctx.ellipse(46, 42, 12, 7, -0.6, 0, TAU); ctx.filter = 'blur(1.5px)'; ctx.fillStyle = 'rgba(255,255,255,1)'; ctx.fill(); ctx.filter = 'none';
     }
   } });
-  // длинный жгутик клетки (8 фаз)
-  for (let f = 0; f < 8; f++) D.push({ name: 'flag' + f, w: 120, h: 24, ux: 2, uy: 12, scale: 4, draw(ctx, ch) {
-    if (ch !== 'ink' && ch !== 'halo') return;
-    ctx.beginPath();
+  // длинный жгутик клетки (8 фаз): окрашен, к концу тоньше; мировая длина 40 ед. (масштабируется по R)
+  for (let f = 0; f < 8; f++) D.push({ name: 'flag' + f, w: 160, h: 40, ux: 2, uy: 20, scale: 4, draw(ctx, ch) {
     const ph = (f / 8) * TAU;
-    for (let i = 0; i <= 50; i++) { const t = i / 50; const x = 2 + t * 114; const y = 12 + Math.sin(t * 11 - ph) * (0.5 + t * 7); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-    ctx.lineCap = 'round';
-    if (ch === 'ink') { ctx.lineWidth = 2.1; ctx.strokeStyle = 'rgba(255,255,255,0.62)'; }
-    else { ctx.lineWidth = 6; ctx.filter = 'blur(2px)'; ctx.strokeStyle = 'rgba(255,255,255,0.3)'; }
-    ctx.stroke(); ctx.filter = 'none';
+    const pts = [];
+    for (let i = 0; i <= 60; i++) { const t = i / 60; pts.push([2 + t * 150, 20 + Math.sin(t * 15.7 - ph) * (0.8 + t * 9)]); }
+    const stroke = (w0, w1, alpha, blur) => {
+      if (blur) ctx.filter = `blur(${blur}px)`;
+      for (let i = 1; i < pts.length; i++) {
+        const t = i / pts.length;
+        ctx.beginPath(); ctx.moveTo(pts[i - 1][0], pts[i - 1][1]); ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.lineWidth = w0 + (w1 - w0) * t; ctx.lineCap = 'round'; ctx.strokeStyle = `rgba(255,255,255,${alpha})`; ctx.stroke();
+      }
+      ctx.filter = 'none';
+    };
+    if (ch === 'dye') stroke(11, 5, 0.85, 0);
+    else if (ch === 'ink') stroke(2.4, 1.2, 0.5, 0);
+    else stroke(16, 8, 0.3, 2);
   } });
-  // ресничка
-  D.push({ name: 'cilium', w: 28, h: 10, ux: 1, uy: 5, scale: 4, draw(ctx, ch) {
-    if (ch !== 'ink') return;
-    ctx.beginPath(); ctx.moveTo(1, 5); ctx.quadraticCurveTo(14, 3, 27, 5); ctx.lineWidth = 1.2; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.stroke();
+  // ресничка (щетинка хеморецептора)
+  D.push({ name: 'cilium', w: 28, h: 12, ux: 1, uy: 6, scale: 4, draw(ctx, ch) {
+    if (ch === 'halo') return;
+    ctx.beginPath(); ctx.moveTo(2, 6); ctx.quadraticCurveTo(14, 3.5, 26, 6); ctx.lineCap = 'round';
+    ctx.lineWidth = ch === 'dye' ? 6 : 1.6; ctx.strokeStyle = `rgba(255,255,255,${ch === 'dye' ? 0.85 : 0.5})`; ctx.stroke();
   } });
   // тонкая линия (нити симбионта, веретено)
   D.push({ name: 'line', w: 32, h: 8, ux: 0, uy: 4, scale: 4, draw(ctx, ch) {

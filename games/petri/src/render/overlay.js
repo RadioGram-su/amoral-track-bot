@@ -51,7 +51,7 @@ export class Overlay {
     const chain = inp && inp.chain ? inp.chain : [];
     for (const b of scene.bodies) {
       const sp = this.ring(b.id);
-      sp.t = chain.includes(b.id) ? 1 : 0;
+      sp.t = chain.includes(b.id) && !(this.radial && this.radial.cell === b.id) ? 1 : 0;
       if (inp && inp.target === b.id && chain.length) sp.t = 1.2;
       const val = sp.step(dt);
       scene.highlight.set(b.id, Math.max(0, val) + (inp && inp.pressed === b.id ? 2 : 0));
@@ -169,7 +169,7 @@ export class Overlay {
     const c = sim.cells[cellId];
     const items = [];
     if (c.level < 3) {
-      items.push({ kind: 'level', label: 'Рост', cost: B.upgradeCost[c.level], sub: `ур. ${c.level}→${c.level + 1}` });
+      items.push({ kind: 'level', label: `Рост → ур. ${c.level + 1}`, cost: B.upgradeCost[c.level], sub: '' });
     } else if (!c.spec && sim.specsAllowed) {
       for (const k of ['phago', 'capsule', 'symbiont']) items.push({ kind: k, label: SPEC_NAMES[k], cost: B.specCost, sub: '' });
     } else if (c.spec) {
@@ -192,7 +192,7 @@ export class Overlay {
     const b = app.scene.bodies[r.cell];
     const cx = v.sx(c.x), cy = v.sy(c.y);
     const n = r.items.length;
-    const W = 104, H = 54, GAP = 8;
+    const W = 116, H = 54, GAP = 6;
     const off = b.R * v.scale + 24 + H / 2;
     const out = [];
     // пункты — ряд над клеткой (или под ней у верхнего края); ряд целиком сдвигается в экран, не перекрываясь
@@ -223,7 +223,8 @@ export class Overlay {
     ctx.globalAlpha = Math.max(0, Math.min(1, k));
     ctx.lineWidth = 1;
     ctx.strokeStyle = CSS.ink;
-    ctx.beginPath(); ctx.arc(cx, cy, b.R * v.scale + 14, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = Math.max(0, Math.min(1, k)) * 0.6;
+    ctx.beginPath(); ctx.arc(cx, cy, b.R * v.scale + 10, 0, TAU); ctx.stroke();
     for (const L of lay) {
       const x = cx + (L.x - cx) * k, y = cy + (L.y - cy) * k;
       const it = L.item;
@@ -232,10 +233,10 @@ export class Overlay {
       // тонкая «нить» от клетки к пункту
       const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1;
       ctx.globalAlpha = Math.max(0, Math.min(1, k)) * 0.5;
-      ctx.beginPath(); ctx.moveTo(cx + (dx / d) * (b.R * v.scale + 14), cy + (dy / d) * (b.R * v.scale + 14)); ctx.lineTo(x - (dx / d) * 24, y - (dy / d) * 24); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + (dx / d) * (b.R * v.scale + 10), cy + (dy / d) * (b.R * v.scale + 10)); ctx.lineTo(x - (dx / d) * 24, y - (dy / d) * 24); ctx.stroke();
       ctx.globalAlpha = Math.max(0, Math.min(1, k));
       // рамка пункта
-      ctx.fillStyle = 'rgba(243,238,229,0.92)';
+      ctx.fillStyle = 'rgba(246,242,234,0.97)';
       roundRect(ctx, x - L.w / 2, y - L.h / 2, L.w, L.h, 3);
       ctx.fill();
       ctx.strokeStyle = ok ? CSS.ink : 'rgba(35,32,28,0.35)';
@@ -249,7 +250,7 @@ export class Overlay {
       ctx.font = `400 14px ${MONO}`;
       if (it.kind) {
         const miss = it.cost - have;
-        ctx.fillText(c.upgrading ? 'идёт…' : miss > 0 ? `ещё ${miss}` : `${it.cost} мкр`, x, y + 12);
+        ctx.fillText(c.upgrading ? 'идёт…' : miss > 0 ? `нужно ещё ${miss}` : `${it.cost} микробов`, x, y + 12);
       } else ctx.fillText(it.sub, x, y + 12);
     }
     ctx.restore();
@@ -271,7 +272,7 @@ export class Overlay {
     const ctx = this.ctx;
     const v = app.view;
     const len = 50 * v.scale; // 10 мкм = 50 мировых единиц
-    const x = Math.max(14, v.ox + 6), y = v.oy + v.worldH * v.scale - 10;
+    const x = Math.max(14, v.ox + 6), y = v.oy + v.worldH * v.scale + 14;
     ctx.globalAlpha = 0.75;
     ctx.strokeStyle = CSS.ink; ctx.lineWidth = 1;
     ctx.beginPath();
@@ -317,18 +318,18 @@ export class Overlay {
     }
     const fade = ph > 0.9 ? 1 - (ph - 0.9) / 0.1 : ph < 0.06 ? ph / 0.06 : 1;
     ctx.save();
-    ctx.globalAlpha = a * 0.75 * fade;
+    ctx.globalAlpha = a * 0.55 * fade;
     ctx.translate(x, y);
     ctx.rotate(-0.55);
-    ctx.strokeStyle = CSS.ink; ctx.lineWidth = 1.1;
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.strokeStyle = CSS.ink; ctx.lineWidth = 1;
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
     // кончик, трубка, груша
     const lift = 6 * (1 - press);
     ctx.translate(0, -lift);
     ctx.beginPath();
     ctx.moveTo(0, 0); ctx.lineTo(-2.2, -16); ctx.lineTo(-4.5, -20); ctx.lineTo(-4.5, -58); ctx.lineTo(4.5, -58); ctx.lineTo(4.5, -20); ctx.lineTo(2.2, -16); ctx.closePath();
     ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(0, -70, 8, 13, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, -70, 8, 13, 0, 0, TAU); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(-4.5, -40); ctx.lineTo(4.5, -40); ctx.stroke();
     // капля-жидкость в трубке
     ctx.fillStyle = 'rgba(45,95,158,0.35)';

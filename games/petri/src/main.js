@@ -476,6 +476,10 @@ class Game {
       if (sim.strains[0].startLost > 0) need.push('без потери стартовых клеток');
       if (need.length) hint += (hint ? ' ' : '') + 'Больше звёзд: ' + need.join(' и ') + '.';
     }
+    if (info.mode === 'quick' && o.result === 'win') {
+      const prev = this.save.bestQuick;
+      if (!prev || o.time < prev) { this.save.bestQuick = Math.round(o.time); writeSave(); hint = prev ? 'Новый рекорд быстрого боя.' : 'Первый рекорд быстрого боя записан.'; }
+    }
     this.audio.play(o.result === 'win' ? 'win' : 'lose');
     this.vib(o.result === 'win' ? [20, 60, 20] : [40]);
     this.ui.hideRadial();

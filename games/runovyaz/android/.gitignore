@@ -1,0 +1,13 @@
+# Локальные файлы Android Studio / Gradle: не коммитить
+local.properties
+build/
+.gradle/
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks

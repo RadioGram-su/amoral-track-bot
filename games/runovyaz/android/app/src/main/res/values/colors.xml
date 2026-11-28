@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Фон игры: совпадает с фоном web/index.html (#070512) -->
+    <color name="bg">#070512</color>
+    <!-- Цвета иконки-руны -->
+    <color name="rune_orange">#ff7a1a</color>
+    <color name="rune_gold">#ffd166</color>
+</resources>

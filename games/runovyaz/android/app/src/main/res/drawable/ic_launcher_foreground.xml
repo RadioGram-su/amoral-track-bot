@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Передний план иконки: светящаяся руна-каретка (108dp, основной контент в центральных 66dp) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Свечение: широкие полупрозрачные штрихи -->
+    <path
+        android:pathData="M36,73 L54,43 L72,73"
+        android:strokeColor="@color/rune_orange"
+        android:strokeAlpha="0.28"
+        android:strokeWidth="14"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M44,60 L64,60"
+        android:strokeColor="@color/rune_orange"
+        android:strokeAlpha="0.28"
+        android:strokeWidth="10"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M54,35 m-8,0 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0"
+        android:fillColor="@color/rune_orange"
+        android:fillAlpha="0.28" />
+    <!-- Ядро: узкие яркие штрихи -->
+    <path
+        android:pathData="M36,73 L54,43 L72,73"
+        android:strokeColor="@color/rune_gold"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M44,60 L64,60"
+        android:strokeColor="@color/rune_gold"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M54,35 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0"
+        android:fillColor="@color/rune_gold" />
+</vector>

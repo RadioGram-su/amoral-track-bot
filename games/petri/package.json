@@ -1,0 +1,21 @@
+{
+  "name": "petri-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Петри — мобильная стратегия под микроскопом",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "sim": "node test/sim.mjs",
+    "smoke": "node test/smoke.cjs"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "5.3.0",
+    "@fontsource/ibm-plex-sans": "5.3.0",
+    "simplex-noise": "4.0.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

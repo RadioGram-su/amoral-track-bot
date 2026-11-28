@@ -5,6 +5,7 @@ const PHASES = 8;
 const U = 6;       // пикселей на мировую единицу в спрайте
 const LW = 22;     // длина спрайта (ед.) — тело ~10 + жгутик
 const LH = 9;
+const SC = 1.35;   // масштаб спрайта на экране: микробы читаются на телефоне
 
 export function makeSprites() {
   const out = [];
@@ -50,7 +51,7 @@ export function makeSprites() {
 }
 
 // Рисует микробы; ctx уже в мировых координатах.
-export function drawMicrobes(ctx, st, sprites, inFocusFn, lowQ) {
+export function drawMicrobes(ctx, st, sprites, inFocusFn) {
   const M = st.microbes;
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
@@ -63,11 +64,9 @@ export function drawMicrobes(ctx, st, sprites, inFocusFn, lowQ) {
     ctx.save();
     ctx.translate(m.x, m.y);
     ctx.rotate(ang);
-    ctx.drawImage(fr, -8, -LH / 2, LW, LH);
+    ctx.drawImage(fr, -8 * SC, (-LH / 2) * SC, LW * SC, LH * SC);
     ctx.restore();
   }
   ctx.restore();
-  void lowQ;
 }
 
-export { U, LW, LH };

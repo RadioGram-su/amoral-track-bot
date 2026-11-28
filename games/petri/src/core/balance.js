@@ -68,14 +68,14 @@ export const ABILITIES = {
 
 // Характеры ИИ. attackMargin — запас захвата прогноза; attackShare — доля гарнизона в удар.
 export const CHARACTERS = {
-  predator:  { name: 'Хищник',       attackMargin: 0.08, attackShare: 0.9,  upgradeReserve: 25, hotBonus: 1.0, passive: false, minScore: 0.22, desc: 'частые атаки, мало роста' },
-  colonizer: { name: 'Колонизатор',  attackMargin: 0.30, attackShare: 0.75, upgradeReserve: 6,  hotBonus: 1.0, passive: false, minScore: 0.45, desc: 'рост и оборона, редкие мощные удары' },
-  scavenger: { name: 'Падальщик',    attackMargin: 0.12, attackShare: 0.85, upgradeReserve: 14, hotBonus: 2.2, passive: false, minScore: 0.28, desc: 'добивает ослабленных и того, кто только что воевал' },
+  predator:  { name: 'Хищник',       attackMargin: 0.08, attackShare: 0.9,  upgradeReserve: 25, hotBonus: 1.0, passive: false, minScore: 0.10, desc: 'частые атаки, мало роста' },
+  colonizer: { name: 'Колонизатор',  attackMargin: 0.30, attackShare: 0.75, upgradeReserve: 6,  hotBonus: 1.0, passive: false, minScore: 0.18, desc: 'рост и оборона, редкие мощные удары' },
+  scavenger: { name: 'Падальщик',    attackMargin: 0.12, attackShare: 0.85, upgradeReserve: 14, hotBonus: 2.2, passive: false, minScore: 0.12, desc: 'добивает ослабленных и того, кто только что воевал' },
   passive:   { name: 'Пассивный',    attackMargin: 1.0,  attackShare: 0,    upgradeReserve: 8,  hotBonus: 1.0, passive: true,  minScore: 99,   desc: 'растёт и защищается, не атакует' },
 };
 
 export const DIFFICULTY = {
-  easy:   { name: 'Лёгкий',   period: [1.2, 1.5], err: 0.20, abilityChance: 0.35, growth: 1.0, extraMargin: 0.10 },
+  easy:   { name: 'Лёгкий',   period: [1.4, 1.8], err: 0.20, abilityChance: 0.25, growth: 1.0, extraMargin: 0.25 },
   medium: { name: 'Средний',  period: [0.9, 1.3], err: 0.10, abilityChance: 0.7,  growth: 1.0, extraMargin: 0.0 },
   hard:   { name: 'Сложный',  period: [0.8, 1.2], err: 0.03, abilityChance: 1.0,  growth: 1.1, extraMargin: 0.0 },
 };

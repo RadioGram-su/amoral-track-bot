@@ -3,12 +3,15 @@
 import { app } from '../state.js';
 import { ABILITIES } from '../core/balance.js';
 import { dye } from '../render/palette.js';
-import { $, esc, ICON } from './dom.js';
+import { esc, ICON } from './dom.js';
 import * as audio from '../audio.js';
 
 let root = null;
 let built = null;
 let toastTimer = 0;
+
+// Короткие имена для панели (полные — в подсказках и журнале).
+const SHORT = { nutrient: 'Капля', toxin: 'Токсин', antibiotic: 'Антибиотик', viscosity: 'Вязкость' };
 
 export function mountHud(layer) {
   root = document.createElement('div');
@@ -70,7 +73,7 @@ export function showHud(st, title) {
     const b = document.createElement('button');
     b.className = 'ab';
     b.dataset.ability = id;
-    b.innerHTML = `<span class="an">${esc(d.name)}</span><span class="mono ac">${d.cost}</span><i class="cd"></i>`;
+    b.innerHTML = `<span class="an">${esc(SHORT[id] || d.name)}</span><span class="mono ac">${d.cost}</span><i class="cd"></i>`;
     abil.appendChild(b);
   }
   if (st.abilitiesAvailable.length === 0) abil.innerHTML = '<span class="mono hint">способности откроются по кампании</span>';

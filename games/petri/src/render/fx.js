@@ -29,7 +29,7 @@ export function stepFX(fx, t, dt) {
 
 const easeOut = (u) => 1 - Math.pow(1 - u, 3);
 
-export function drawFX(ctx, fx, t, px, sprites) {
+export function drawFX(ctx, fx, t, px) {
   // Облачка красителя: диффузия — радиус растёт, цвет блёкнет.
   for (const p of fx.puffs) {
     const u = (t - p.t0) / p.life;
@@ -83,5 +83,4 @@ export function drawFX(ctx, fx, t, px, sprites) {
     ctx.fill();
     ctx.restore();
   }
-  void sprites;
 }

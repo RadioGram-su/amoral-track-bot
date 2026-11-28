@@ -68,7 +68,7 @@ export function buildBackground(canvas, cam, dpr, seed) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
-export function buildOverlay(canvas, dpr) {
+export function buildOverlay(canvas) {
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
   const h = canvas.height;
@@ -94,7 +94,6 @@ export function buildOverlay(canvas, dpr) {
   cb.addColorStop(1, 'rgba(60,110,255,0.035)');
   ctx.fillStyle = cb;
   ctx.fillRect(0, 0, w, h);
-  void dpr;
 }
 
 export function roundRect(ctx, x, y, w, h, r) {

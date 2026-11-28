@@ -1,5 +1,7 @@
 // Композитор кадра: фон → поле колоний → мембраны → микробы → эффекты → туман (размытие + маска) → подписи.
-import { W, H, GW, GH, GRID, FOCUS, TYPES } from '../core/balance.js';
+import { W, H, GW, GH, FOCUS, CELL } from '../core/balance.js';
+
+const CELL_R = CELL.radius;
 import { inFocus } from '../core/fog.js';
 import { makeRng } from '../core/rng.js';
 import { makeCamera, fitCamera, worldMatrix, toScreen } from './camera.js';
@@ -8,7 +10,7 @@ import { makeField, paintField } from './field.js';
 import { makeView, bump, stepView, drawCell, drawLinks } from './cellview.js';
 import { makeSprites, drawMicrobes } from './microbesview.js';
 import { makeFX, addFX, stepFX, drawFX } from './fx.js';
-import { dye, INK, INK_SOFT, rgba } from './palette.js';
+import { dye, INK, rgba } from './palette.js';
 
 const mk = (w, h) => {
   const c = document.createElement('canvas');
@@ -56,13 +58,12 @@ export function resizeRenderer(r, cssW, cssH, dpr) {
   r.bg = mk(r.canvas.width, r.canvas.height);
   buildBackground(r.bg, r.cam, dpr, 1234);
   r.overlay = mk(r.canvas.width, r.canvas.height);
-  buildOverlay(r.overlay, dpr);
+  buildOverlay(r.overlay);
   r.scene = mk(r.canvas.width, r.canvas.height);
   r.small = mk(Math.ceil(r.canvas.width / 7), Math.ceil(r.canvas.height / 7));
   r.mask = mk(r.canvas.width, r.canvas.height);
   r.temp = mk(r.canvas.width, r.canvas.height);
   r.maskSmall = mk(GW, GH);
-  r.bgDirty = true;
 }
 
 // Новый матч: сброс визуальных объектов.
@@ -77,7 +78,6 @@ export function bindMatch(r, st, seedKey) {
   r.dyeWaves = [];
   r.bubbles = [0, 1, 2, 3].map((i) => ({ x: 180 + i * 210 + rng.range(-60, 60), y: 260 + rng.range(0, 1200), r: rng.range(16, 30), ph: rng.range(0, 6), vx: rng.range(-3, 3), vy: rng.range(-2, 2) }));
   r.maskCtx = r.maskSmall.getContext('2d');
-  for (const v of r.views) v.spinNode = 0;
 }
 
 // События симуляции → анимации и поле.
@@ -118,7 +118,7 @@ function consume(r, st, t) {
       case 'levelup':
         if (v) {
           v.mitosis = 0;
-          v.mitoAxis = r.rng2 ? 0 : (c.id * 1.7) % 3;
+          v.mitoAxis = (c.id * 1.7) % 3;
           bump(v, v.mitoAxis, 0.2 * v.R, 0.9);
           bump(v, v.mitoAxis + Math.PI, 0.2 * v.R, 0.9);
         }
@@ -198,12 +198,11 @@ export function drawFrame(r, st, t, dt, ui) {
   r.dyeWaves = r.dyeWaves.filter((w) => t - w.t0 < 2.8);
   r.fieldDirty = r.fieldDirty || r.frameNo % 4 === 0 || r.dyeWaves.length > 0;
   if (r.fieldDirty) {
-    r.field.waves = r.dyeWaves.map((w) => ({ x: w.x, y: w.y, s: w.s, r: (t - w.t0) / 2.8 * 420, fade: 1 - (t - w.t0) / 2.8 }));
+    r.field.waves = r.dyeWaves.map((w) => ({ x: w.x, y: w.y, s: w.s, r: ((t - w.t0) / 2.8) * 420, fade: 1 - (t - w.t0) / 2.8 }));
     paintField(r.field, st);
     r.fieldDirty = false;
   }
 
-  if (!r.bgDirty) r.bgDirty = false;
   // Фон.
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
@@ -223,7 +222,6 @@ export function drawFrame(r, st, t, dt, ui) {
   }
   // Оверлей: подписи, выбор, прицел, виньетка.
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (ui.fog && !useFog) void 0;
   drawOverlayWorld(r, st, t, ctx, ui);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
@@ -232,7 +230,7 @@ export function drawFrame(r, st, t, dt, ui) {
 }
 
 function cellRadiusOf(c) {
-  return [0, 36, 40, 44][c.level];
+  return CELL_R[c.level];
 }
 
 function drawWorld(r, st, t, ctx, ui, focusFn, dt) {
@@ -252,14 +250,13 @@ function drawWorld(r, st, t, ctx, ui, focusFn, dt) {
     const c = st.cells[id];
     const v = r.views[id];
     if (!v) continue;
-    drawCell(ctx, v, c, st, t, px, r.lowQ ? 0 : 1);
+    drawCell(ctx, v, c, t, px, r.lowQ ? 0 : 1);
   }
   // Микробы: вне фокуса скрыты (туман).
-  drawMicrobes(ctx, st, r.sprites, (m) => focusFn(m.x, m.y), r.lowQ);
-  drawFX(ctx, r.fx, t, px, r.sprites);
+  drawMicrobes(ctx, st, r.sprites, (m) => focusFn(m.x, m.y));
+  drawFX(ctx, r.fx, t, px);
   // Пузырьки на стекле — впереди, слегка размыты (дыхание фокуса).
   drawBubbles(ctx, r, t, dt);
-  void ui;
 }
 
 function drawBubbles(ctx, r, t, dt) {
@@ -351,17 +348,12 @@ function composeFog(r, st, t, ui) {
   tc.globalCompositeOperation = 'source-over';
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(r.temp, 0, 0);
-  void t;
-  void ui;
-  void GRID;
-  void TYPES;
 }
 
 // Оверлей в мировых координатах: выбор, превью отправки, подсказки целей.
 function drawOverlayWorld(r, st, t, ctx, ui) {
   const dpr = r.dpr;
   const m = worldMatrix(r.cam).map((v) => v * dpr);
-  // ctx уже с dpr; переустановим мировую матрицу.
   ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
   const px = 1 / r.cam.s;
   ctx.save();
@@ -407,8 +399,6 @@ function drawOverlayWorld(r, st, t, ctx, ui) {
     }
   }
   ctx.restore();
-  void INK_SOFT;
-  void toScreen;
 }
 
 // Подписи гарнизона — моноширинные цифры рядом с клеткой, «?» вне фокуса.
@@ -429,4 +419,3 @@ function drawDigits(r, st, ctx, ui, dpr) {
   }
 }
 
-export { cellRadiusOf };

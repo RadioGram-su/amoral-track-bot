@@ -1,7 +1,7 @@
 // Итог матча — запись в лабораторном журнале. График роста популяций по штаммам
 // (по dataviz: тонкие линии, прямые подписи — серий ≤ 4, отметки захватов, таблица рядом).
 import { app } from '../state.js';
-import { CELL, DIFFICULTY } from '../core/balance.js';
+import { DIFFICULTY } from '../core/balance.js';
 import { LEVELS } from '../core/campaign.js';
 import { dye, INK, INK_SOFT, rgba } from '../render/palette.js';
 import * as storage from '../storage.js';
@@ -164,5 +164,4 @@ function drawChart(canvas, st) {
     ctx.closePath();
     ctx.fill();
   }
-  void CELL;
 }

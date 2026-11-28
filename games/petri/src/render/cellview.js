@@ -127,7 +127,7 @@ export function smoothPath(ctx, p) {
 }
 
 // Рисование одной клетки. px — экранный размер одного пикселя в мировых ед.
-export function drawCell(ctx, v, c, st, t, px, quality) {
+export function drawCell(ctx, v, c, t, px, quality) {
   const col = v.colorT >= 1 ? v.color : mix(v.from, v.to, easeIO(v.colorT));
   const toxicK = Math.min(1, v.toxin);
   const tint = toxicK > 0 ? mix(col, INK_SOFT, 0.45 * toxicK) : col;

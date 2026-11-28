@@ -154,7 +154,10 @@ export function aiDecide(st, s) {
       const value = (10 + t.level * 6 + typeBonus(t.type) + (t.spec ? 3 : 0)) * hot * weak;
       const cost = need + dAvg / 30 + group.length * 4;
       const score = value / cost;
-      if (score < ch.minScore * (1 + df.extraMargin)) continue;
+      // Насыщенная клетка (≥90% вместимости) растёт впустую — атакует почти при любой оценке.
+      const saturated = group.some((e) => e.c.garrison >= e.c.cap * 0.9);
+      const minScore = saturated ? 0.03 : ch.minScore * (1 + df.extraMargin);
+      if (score < minScore) continue;
       if (!best || score > best.score) best = { t, group, need, score, g };
     }
     if (best && best.group.length > 0) {

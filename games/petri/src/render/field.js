@@ -27,7 +27,7 @@ export function makeField(seed) {
       fine[i] = 0.5 + 0.5 * n2(x * 0.09 + 7, y * 0.09 - 3);
     }
   }
-  return { canvas, ctx, img, warpX, warpY, fine, noise: n2, waves: [], lastT: -1, lastDirty: -1 };
+  return { canvas, ctx, img, tmp: new Float32Array(N * 4), warpX, warpY, fine, noise: n2, waves: [] };
 }
 
 // Пишет поле в canvas. st — состояние матча, fieldState — из makeField.
@@ -54,7 +54,7 @@ export function paintField(f, st) {
         continue;
       }
       let c = dye(ow);
-      let a = 0.36 * (0.82 + 0.18 * f.fine[i]);
+      let a = 0.26 * (0.8 + 0.2 * f.fine[i]);
       // Прокрашивание: тёмный фронт диффузии, гаснущий со временем.
       for (let k = 0; k < waves.length; k++) {
         const wv = waves[k];
@@ -67,7 +67,7 @@ export function paintField(f, st) {
         if (d < front + 40) {
           const k2 = Math.max(0, 1 - edge / 34) * wv.fade;
           c = mixC(c, [40, 30, 60], k2 * 0.7);
-          a += k2 * 0.25;
+          a += k2 * 0.22;
         }
       }
       // Демаркация: граница между разными врагами — тонкая тушь.
@@ -75,7 +75,7 @@ export function paintField(f, st) {
       const down = gy < GH - 1 ? owner(i + GW) : -1;
       if ((right >= 0 && right !== ow) || (down >= 0 && down !== ow)) {
         c = mixC(c, INK, 0.7);
-        a = Math.min(0.9, a + 0.28);
+        a = Math.min(0.85, a + 0.22);
       }
       data[p] = c[0];
       data[p + 1] = c[1];
@@ -83,7 +83,47 @@ export function paintField(f, st) {
       data[p + 3] = Math.round(255 * Math.min(1, a));
     }
   }
+  softenField(f);
   f.ctx.putImageData(f.img, 0, 0);
+}
+
+// Лёгкое размытие края (1-2-1 по обеим осям, premultiplied alpha): без ступенек на краю биоплёнки.
+function softenField(f) {
+  const d = f.img.data;
+  const t = f.tmp;
+  const N = GW * GH;
+  for (let i = 0; i < N; i++) {
+    const a = d[i * 4 + 3] / 255;
+    t[i * 4] = d[i * 4] * a;
+    t[i * 4 + 1] = d[i * 4 + 1] * a;
+    t[i * 4 + 2] = d[i * 4 + 2] * a;
+    t[i * 4 + 3] = a;
+  }
+  const pass = (src, dst, step, axisLen) => {
+    for (let gy = 0; gy < GH; gy++) {
+      for (let gx = 0; gx < GW; gx++) {
+        const i = gy * GW + gx;
+        const pos = step === 1 ? gx : gy;
+        const lo = pos > 0 ? i - step : i;
+        const hi = pos < axisLen - 1 ? i + step : i;
+        for (let c = 0; c < 4; c++) {
+          dst[i * 4 + c] = (src[lo * 4 + c] + 2 * src[i * 4 + c] + src[hi * 4 + c]) * 0.25;
+        }
+      }
+    }
+  };
+  const mid = new Float32Array(N * 4);
+  pass(t, mid, 1, GW);
+  pass(mid, t, GW, GH);
+  for (let i = 0; i < N; i++) {
+    const a = t[i * 4 + 3];
+    d[i * 4 + 3] = Math.round(255 * Math.min(1, a));
+    if (a > 1e-4) {
+      d[i * 4] = t[i * 4] / a;
+      d[i * 4 + 1] = t[i * 4 + 1] / a;
+      d[i * 4 + 2] = t[i * 4 + 2] / a;
+    }
+  }
 }
 
 function mixC(a, b, t) {

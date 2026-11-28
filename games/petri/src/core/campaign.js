@@ -17,7 +17,7 @@ export const LEVELS = [
   L(4, 'Деление', 'Делящиеся клетки быстро копят, но тонко защищены.', 14, false, [{ character: 'passive' }, { character: 'passive' }]),
   L(5, 'Два штамма', 'Два штамма. Токсин замедляет чужой рост.', 16, false, [{ character: 'passive' }, { character: 'passive' }]),
   L(6, 'Туман', 'Вне фокуса — размыто, чужие гарнизоны не видны.', 16, true, [{ character: 'colonizer', diff: 'easy' }]),
-  L(7, 'Жгутики', 'Жгутиковые клетки выпускают стайки быстрее.', 18, false, [{ character: 'scavenger', diff: 'easy' }, { character: 'colonizer', diff: 'easy' }]),
+  L(7, 'Жгутики', 'Жгутиковые клетки выпускают стайки быстрее.', 18, false, [{ character: 'colonizer', diff: 'easy' }]),
   L(8, 'Хеморецептор', 'Антибиотик против скоплений. Хеморецептор видит дальше.', 18, true, [{ character: 'colonizer', diff: 'easy' }]),
   L(9, 'Вязкая среда', 'Вязкость тормозит чужие стайки.', 20, false, [{ character: 'colonizer', diff: 'easy' }]),
   L(10, 'Три штамма', 'Три штамма в тумане. Не дай им объединиться.', 20, true, [{ character: 'scavenger', diff: 'easy' }, { character: 'passive' }, { character: 'passive' }]),

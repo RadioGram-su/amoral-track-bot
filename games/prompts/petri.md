@@ -253,7 +253,7 @@ games/petri/
 
 ## 4. Android-обёртка (WebView) — используй этот шаблон
 
-Пакет: `su.radiogram.petri.{{MODEL_TAG}}` (разные метки моделей → три APK ставятся рядом). Название в лаунчере: `Петри ({{MODEL_LABEL}})`.
+Пакет: `su.petri.game.{{MODEL_TAG}}` (разные метки моделей → три APK ставятся рядом). Название в лаунчере: `Петри ({{MODEL_LABEL}})`.
 
 Сборка копирует `web/index.html` в assets. Структура:
 
@@ -266,7 +266,7 @@ games/petri/android/
   app/build.gradle
   app/proguard-rules.pro
   app/src/main/AndroidManifest.xml
-  app/src/main/java/su/radiogram/petri/{{MODEL_TAG}}/MainActivity.java
+  app/src/main/java/su/petri/game/{{MODEL_TAG}}/MainActivity.java
   app/src/main/res/values/{strings.xml,colors.xml,themes.xml}
   app/src/main/res/drawable/ic_launcher_foreground.xml       # векторная иконка (108dp, контент в центральных 66dp)
   app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml         # adaptive-icon: background=@color/bg, foreground, monochrome
@@ -303,10 +303,10 @@ android.nonTransitiveRClass=true
 plugins { id 'com.android.application' }
 
 android {
-    namespace = 'su.radiogram.petri.{{MODEL_TAG}}'
+    namespace = 'su.petri.game.{{MODEL_TAG}}'
     compileSdk = 35
     defaultConfig {
-        applicationId = 'su.radiogram.petri.{{MODEL_TAG}}'
+        applicationId = 'su.petri.game.{{MODEL_TAG}}'
         minSdk = 24
         targetSdk = 35
         versionCode = 1
@@ -362,7 +362,7 @@ android {
 
 `MainActivity.java` — возьми за основу этот код (поправь только пакет и цвет фона под игру):
 ```java
-package su.radiogram.petri.{{MODEL_TAG}};
+package su.petri.game.{{MODEL_TAG}};
 
 import android.app.Activity;
 import android.os.Build;

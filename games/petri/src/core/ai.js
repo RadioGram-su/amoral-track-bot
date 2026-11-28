@@ -132,7 +132,8 @@ export function aiDecide(st, s) {
     for (const t of st.cells) {
       if (t.owner === s || !ai.mem[t.id]) continue;
       const known = ai.mem[t.id];
-      const srcs = sortedOwn(st, s, t.x, t.y).filter((e) => e.d < 900);
+      // Атакуем только из клеток, набравших долю вместимости (или насыщенных): ИИ растит клетки.
+      const srcs = sortedOwn(st, s, t.x, t.y).filter((e) => e.d < 900 && (e.c.garrison >= ch.minSource * e.c.cap || e.c.garrison >= e.c.cap * 0.9));
       if (srcs.length === 0) continue;
       const dAvg = srcs[0].d;
       const eta = dAvg / (MICROBE.speed * 0.9) + srcs[0].c.queue.reduce((a, q) => a + q.n, 0) / 10;
@@ -165,12 +166,10 @@ export function aiDecide(st, s) {
       // Не дублируем удар: если уже летит достаточно — пропускаем.
       const already = incOwn[best.t.id];
       if (already < best.need * 0.8) {
-        let remaining = best.need;
+        // Удар массой: источники отдают долю характера, а не ровно требуемое. Минимальный удар
+        // даёт тонкий излишек после захвата — его тут же отбивают, и бой превращается в блуждание.
         for (const e of best.group) {
-          if (remaining <= 0) break;
-          const share = Math.min(ch.attackShare, Math.max(0.05, remaining / Math.max(1, e.c.garrison)));
-          issue({ type: 'send', s, from: [e.c.id], to: best.t.id, share: Math.min(1, share) });
-          remaining -= e.c.garrison * share;
+          issue({ type: 'send', s, from: [e.c.id], to: best.t.id, share: ch.attackShare });
         }
       }
     }

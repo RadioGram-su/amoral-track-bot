@@ -41,7 +41,7 @@ export function unlockedAbilities(n) {
 export function campaignConfig(n, opts = {}) {
   const lv = LEVELS[n - 1];
   const playerDiff = opts.playerDiff || null;
-  const strains = [{ human: opts.human !== false, character: opts.human === false ? 'colonizer' : null, diff: playerDiff }];
+  const strains = [{ human: opts.human !== false, character: opts.human === false ? 'predator' : null, diff: playerDiff }];
   for (const e of lv.enemies) strains.push({ character: e.character, diff: e.diff || null });
   return {
     seed: opts.seed ?? lv.seed,

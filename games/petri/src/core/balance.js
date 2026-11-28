@@ -22,7 +22,7 @@ export const CELL = {
   symbiontRange: 300,              // симбионт: радиус связи
   symbiontBonus: 1.25,             // симбионт: +25% роста связанным клеткам
   colonyWeight: (lvl) => 1400 * lvl * lvl, // вес в диаграмме Вороного (power diagram)
-  startGarrison: 10,
+  startGarrison: 5,
 };
 
 export const TYPES = {
@@ -68,15 +68,15 @@ export const ABILITIES = {
 
 // Характеры ИИ. attackMargin — запас захвата прогноза; attackShare — доля гарнизона в удар.
 export const CHARACTERS = {
-  predator:  { name: 'Хищник',       attackMargin: 0.08, attackShare: 0.9,  upgradeReserve: 25, hotBonus: 1.0, passive: false, minScore: 0.10, desc: 'частые атаки, мало роста' },
-  colonizer: { name: 'Колонизатор',  attackMargin: 0.30, attackShare: 0.75, upgradeReserve: 6,  hotBonus: 1.0, passive: false, minScore: 0.18, desc: 'рост и оборона, редкие мощные удары' },
-  scavenger: { name: 'Падальщик',    attackMargin: 0.12, attackShare: 0.85, upgradeReserve: 14, hotBonus: 2.2, passive: false, minScore: 0.12, desc: 'добивает ослабленных и того, кто только что воевал' },
-  passive:   { name: 'Пассивный',    attackMargin: 1.0,  attackShare: 0,    upgradeReserve: 8,  hotBonus: 1.0, passive: true,  minScore: 99,   desc: 'растёт и защищается, не атакует' },
+  predator:  { name: 'Хищник',       minSource: 0.45, attackMargin: 0.08, attackShare: 0.9,  upgradeReserve: 25, hotBonus: 1.0, passive: false, minScore: 0.10, desc: 'частые атаки, мало роста' },
+  colonizer: { name: 'Колонизатор',  minSource: 0.50, attackMargin: 0.15, attackShare: 0.85, upgradeReserve: 6,  hotBonus: 1.0, passive: false, minScore: 0.14, desc: 'рост и оборона, редкие мощные удары' },
+  scavenger: { name: 'Падальщик',    minSource: 0.50, attackMargin: 0.12, attackShare: 0.85, upgradeReserve: 14, hotBonus: 1.5, passive: false, minScore: 0.12, desc: 'добивает ослабленных и того, кто только что воевал' },
+  passive:   { name: 'Пассивный',    minSource: 1.0,  attackMargin: 1.0,  attackShare: 0,    upgradeReserve: 8,  hotBonus: 1.0, passive: true,  minScore: 99,   desc: 'растёт и защищается, не атакует' },
 };
 
 export const DIFFICULTY = {
   easy:   { name: 'Лёгкий',   period: [1.4, 1.8], err: 0.20, abilityChance: 0.25, growth: 1.0, extraMargin: 0.25 },
-  medium: { name: 'Средний',  period: [0.9, 1.3], err: 0.10, abilityChance: 0.7,  growth: 1.0, extraMargin: 0.0 },
+  medium: { name: 'Средний',  period: [1.2, 1.6], err: 0.10, abilityChance: 0.7,  growth: 1.0, extraMargin: 0.0 },
   hard:   { name: 'Сложный',  period: [0.8, 1.2], err: 0.03, abilityChance: 1.0,  growth: 1.1, extraMargin: 0.0 },
 };
 

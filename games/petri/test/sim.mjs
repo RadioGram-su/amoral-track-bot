@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 const SELF = fileURLToPath(import.meta.url);
 const MAX_SEC = 1200;        // «ни один матч без исхода за 20 минут»
+// SIM_QUICK=1 — меньше матчей для быстрой итерации; полный режим — по ТЗ.
+const Q = process.env.SIM_QUICK === '1';
+const N = (full, quick) => (Q ? quick : full);
 const CHARS = ['predator', 'colonizer', 'scavenger'];
 
 // ---------- Работа в воркере: прогон списка заданий ----------
@@ -189,16 +192,16 @@ async function main() {
   log('Петри — симуляции баланса (headless)');
 
   // 1. Пул: 320 матчей ИИ против ИИ, 2–4 штамма, характеры, сложности, туман, 12–24 клетки.
-  const pool = await runAll(balancePool(320));
+  const pool = await runAll(balancePool(N(320, 90)));
   results.pool = pool;
-  const sym = await runAll(symmetricJobs(240));
+  const sym = await runAll(symmetricJobs(N(600, 120)));
 
   // 2. 1×1 одинаковой сложности (medium), 3 характера, по 10 сидов на пару, стороны чередуются.
-  const oneOne = await runAll(oneVsOne('medium', 10));
+  const oneOne = await runAll(oneVsOne('medium', N(10, 2)));
   results.oneOne = oneOne;
 
   // 3. Сложный против Лёгкого: 60 матчей 1×1.
-  const hve = await runAll(hardVsEasy(60));
+  const hve = await runAll(hardVsEasy(N(150, 60)));
   results.hve = hve;
 
   // 4. Детерминизм.
@@ -210,7 +213,7 @@ async function main() {
   results.perf = await perfCheck();
 
   // 6. Кампания: ИИ-игрок Среднего уровня, 20 прогонов на препарат.
-  const camp = await runAll(campaignJobs(20));
+  const camp = await runAll(campaignJobs(N(20, 4)));
   results.camp = camp;
 
   // ---------- Проверки ----------
@@ -287,7 +290,7 @@ async function main() {
   log(`   ${p.cells} клеток, до ${p.microbes} микробов: ${p.msPerStep.toFixed(3)} мс на шаг`);
   check(p.msPerStep <= 2.0, 'шаг симуляции укладывается в 60 fps (мобильный запас)', p.msPerStep.toFixed(3) + ' мс');
 
-  log('\n6. Кампания: ИИ-игрок Среднего, 20 прогонов на препарат');
+  log(`\n6. Кампания: ИИ-игрок Среднего, ${N(20, 4)} прогонов на препарат`);
   const bands = (n) => (n <= 5 ? [0.85, 1] : n <= 10 ? [0.5, 0.85] : [0.25, 0.6]);
   const bandNames = (n) => (n <= 5 ? '≥85%' : n <= 10 ? '50–85%' : '25–60%');
   const campRates = [];
@@ -309,6 +312,7 @@ async function main() {
   check(campFinished === camp.length, 'кампания: все прогоны с исходом', `${campFinished}/${camp.length}`);
 
   log(`\nВремя: ${((Date.now() - t0) / 1000).toFixed(0)} с`);
+  if (process.env.SIM_OUT) (await import('node:fs')).writeFileSync(process.env.SIM_OUT, JSON.stringify(results));
   if (fails.length) {
     log('\nНЕ ПРОЙДЕНО: ' + fails.join('; '));
     process.exitCode = 1;

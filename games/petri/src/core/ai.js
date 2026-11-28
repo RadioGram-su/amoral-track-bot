@@ -1,7 +1,7 @@
 // ИИ штамма. Видит только то, что в его фокусе (память о последнем виденном — как у игрока).
 // Решения раз в ~1 с: оборона → экономика → атака (в т.ч. синхронный удар) → способности.
 import {
-  CAP, UPGRADE_COST, LEVEL_GROWTH, TYPES, SPEC_COST, MICROBE, ABILITIES, CHARACTERS, DIFFICULTY,
+  CAP, UPGRADE_COST, LEVEL_GROWTH, TYPES, SPEC_COST, MICROBE, ABILITIES, CHARACTERS, DIFFICULTY, AI_BASE,
   WORLD_W, WORLD_H,
 } from './balance.js';
 
@@ -10,7 +10,7 @@ const TYPE_VALUE = { normal: 1.0, cyst: 0.85, dividing: 1.5, flagellate: 1.1, ch
 export class AIController {
   constructor(sim, id, charKey, diffKey, rng) {
     this.sim = sim; this.id = id; this.rng = rng;
-    this.ch = CHARACTERS[charKey] || CHARACTERS.colonizer;
+    this.ch = { ...AI_BASE, ...(CHARACTERS[charKey] || CHARACTERS.colonizer) };
     this.df = DIFFICULTY[diffKey] || DIFFICULTY.medium;
     this.passive = !!this.ch.passive;
     this.timer = rng.range(0.6, 2.2);
@@ -24,6 +24,9 @@ export class AIController {
     this.opsActive = 0;
     this.lastLog = null;
     this.stats = { attacks: 0, defends: 0, upgrades: 0, abilities: 0, sync: 0 };
+    this.lostAt = [];       // когда потеряна клетка (для контрудара)
+    this.prevOwn = [];
+    this.lastEnemyOp = -999;
   }
 
   update(dt) {
@@ -52,6 +55,8 @@ export class AIController {
     for (const q of this.queue) if (q.cmd.type === 'send') this.committed[q.cmd.from[0]] += q.amt || 0;
     for (const c of cells) {
       if (c.owner === id) this.mine.push(c);
+      else if (this.prevOwn[c.id]) this.lostAt[c.id] = sim.t;
+      this.prevOwn[c.id] = c.owner === id;
       const vis = sim.cellVisible(id, c);
       this.noise[c.id] = 1 + this.df.noise * this.rng.gauss();
       if (vis) {
@@ -109,25 +114,45 @@ export class AIController {
 
   // Сколько гарнизона держим дома: пропорционально силам известных врагов поблизости
   localThreat(c) {
+    const ch = this.ch;
     let th = 0;
     for (const e of this.sim.cells) {
       const k = this.know[e.id];
       if (e === c || k.owner < 0 || k.owner === this.id) continue;
       const d = Math.hypot(e.x - c.x, e.y - c.y);
-      if (d < 520) th += this.estG(e, 0) * (1 - d / 760) * 0.75;
+      if (d < ch.thrRange) th += this.estG(e, 0) * (1 - d / ch.thrFall) * ch.thrW;
     }
     return th;
   }
   reserveOf(c) {
-    if (this.inc[c.id] > 0) return c.garrison;
+    if (this.inc[c.id] > 0) {
+      if (!(this.ch.lockSmart > 0)) return c.garrison;
+      // под ударом держим только то, что нужно для обороны (с запасом), остальное свободно для контрудара
+      const def = TYPES[c.type].def * (c.spec === 2 ? 2 : 1);
+      const need = this.inc[c.id] / def - this.sim.cellGrowth(c) * this.eta[c.id];
+      return Math.min(c.garrison, Math.max(0, need) * this.ch.lockMul + this.ch.lockBuf);
+    }
     if (this.reserveCache[c.id] !== undefined) return this.reserveCache[c.id];
     const cap = CAP[c.level];
-    const patience = Math.max(0.35, 1 - Math.max(0, this.sim.t - 200) / 600);
-    const r = Math.min(cap * 0.92, this.ch.reserveMin + this.ch.reserveMul * this.localThreat(c) * patience);
+    const ch = this.ch;
+    const patience = this.impatience();
+    const r = Math.min(cap * ch.reserveCap, ch.reserveMin + ch.reserveMul * this.localThreat(c) * patience);
     this.reserveCache[c.id] = r;
     return r;
   }
+  // 1 → patFloor: чем дольше партия, тем решительнее ИИ (меньше пауз между ударами и резерв)
+  impatience() {
+    const ch = this.ch, pt = Math.max(0.05, ch.patience);
+    return Math.max(ch.patFloor, 1 - Math.max(0, this.sim.t - ch.patStart * pt) / (ch.patSpan * pt));
+  }
   spare(c) { return Math.max(0, Math.floor(this.avail(c) - this.reserveOf(c))); }
+  // сколько клетка готова отдать на оборону соседа: пул обороны ослабляет собственный резерв донора
+  giveOf(c) {
+    const ch = this.ch;
+    if (this.inc[c.id] > 0 && !(ch.lockSmart > 0)) return 0;
+    const floor = this.reserveOf(c) * (1 - ch.defPool) + ch.defMin * ch.defPool;
+    return Math.max(0, Math.floor(this.avail(c) - floor));
+  }
 
   frontDist(c) {
     let md = 9999;
@@ -172,14 +197,14 @@ export class AIController {
       const proj = c.garrison + sim.cellGrowth(c) * eta - dmg;
       if (proj > 3) continue;
       const need = dmg - c.garrison - sim.cellGrowth(c) * eta + 4;
-      const donors = this.mine.filter((d) => d !== c && this.spare(d) > 2)
+      const donors = this.mine.filter((d) => d !== c && this.giveOf(d) > 2)
         .map((d) => ({ d, dist: Math.hypot(d.x - c.x, d.y - c.y) }))
         .sort((a, b) => a.dist - b.dist);
       let got = 0;
       for (const { d, dist } of donors) {
         const tau = dist / (MICROBE.speed * TYPES[d.type].speed);
-        if (tau > eta + 4) continue;
-        const a = Math.min(this.spare(d), Math.ceil(need - got));
+        if (tau > eta + this.ch.defReach) continue;
+        const a = Math.min(this.giveOf(d), Math.ceil(need - got));
         if (a <= 0) break;
         this.exec({ type: 'send', from: [d.id], to: c.id, frac: (a + 0.01) / d.garrison }, 0, a);
         got += a;
@@ -195,9 +220,9 @@ export class AIController {
     const list = this.mine.slice().sort((a, b) => b.garrison - a.garrison);
     let did = 0;
     for (const c of list) {
-      if (c.up > 0 || did >= 2) continue;
+      if (c.up > 0 || did >= this.ch.upMax) continue;
       const cap = CAP[c.level], av = this.avail(c), fill = av / cap;
-      const keep = 6;
+      const keep = this.ch.upKeep;
       if (c.level < 3) {
         const cost = UPGRADE_COST[c.level];
         if (av < cost + keep) continue;
@@ -211,7 +236,7 @@ export class AIController {
         let allies = 0;
         for (const o of this.mine) if (o !== c && Math.hypot(o.x - c.x, o.y - c.y) < 300) allies++;
         let spec;
-        if (fd < 330) spec = (this.rng.chance(0.55) && sim.cfg.noPhago !== true) ? 'phago' : 'capsule';
+        if (fd < 330) spec = (this.rng.chance(this.ch.phagoP) && sim.cfg.noPhago !== true) ? 'phago' : 'capsule';
         else spec = allies >= 2 ? 'symbiont' : 'capsule';
         this.exec({ type: 'spec', cell: c.id, spec });
         did++;
@@ -229,11 +254,12 @@ export class AIController {
     const base = 10 * (tv * lvl + (k.spec ? 0.4 : 0) + area);
     if (k.owner < 0) return base * this.ch.expand;
     let v = base * this.ch.enemyBias * 1.2;
+    if (this.ch.recapBonus > 0 && sim.t - (this.lostAt[c.id] ?? -999) < this.ch.recapWin) v *= 1 + this.ch.recapBonus;
     if (this.ch.fightBias > 0) {
       const st = sim.strains[k.owner];
-      if (sim.t - st.lastFight < 25) v *= 1 + 0.9 * this.ch.fightBias;
+      if (sim.t - st.lastFight < this.ch.fightWin) v *= 1 + this.ch.fightHot * this.ch.fightBias;
       const w = k.g / k.cap;
-      if (w < 0.45) v *= 1 + 0.5 * this.ch.fightBias;
+      if (w < this.ch.weakThr) v *= 1 + this.ch.weakMul * this.ch.fightBias;
     }
     return v;
   }
@@ -258,12 +284,13 @@ export class AIController {
     const sim = this.sim;
     const df = this.df, ch = this.ch;
     const t = sim.t;
-    const margin = Math.max(1.15, ch.margin + df.marginAdd - Math.max(0, t - 240) / 500);
+    const pt = Math.max(0.05, ch.patience);
+    const margin = Math.max(ch.marginMin, ch.margin + df.marginAdd - Math.max(0, t - ch.marginStart * pt) / (ch.marginSpan * pt));
     // источники: свои клетки с запасом
     const srcs = [];
     for (const c of this.mine) {
       const sp = this.spare(c);
-      if (sp >= 3) srcs.push({ c, sp, amount: Math.max(2, Math.floor(sp * ch.sendFrac)) });
+      if (sp >= ch.srcMin) srcs.push({ c, sp, amount: Math.max(2, Math.floor(sp * ch.sendFrac)) });
     }
     if (!srcs.length) return;
     const targets = sim.cells.filter((c) => c.owner !== this.id);
@@ -272,7 +299,7 @@ export class AIController {
       const k = this.know[tg.id];
       const def = this.defOf(k);
       // нейтральные не контратакуют и не растут — достаточно небольшого запаса
-      const mg = k.owner < 0 ? Math.min(margin, 1.22) : margin;
+      const mg = k.owner < 0 ? Math.min(margin, ch.neutralMargin) : margin;
       const lst = srcs.map((s) => {
         const dist = Math.hypot(s.c.x - tg.x, s.c.y - tg.y) - tg.r * 0.8;
         const tau = Math.max(0.5, dist / (MICROBE.speed * TYPES[s.c.type].speed));
@@ -281,7 +308,7 @@ export class AIController {
       const committed = sim.flightCount(this.id, tg.id);
       let sum = 0, tauMax = 0, take = [];
       for (const e of lst) {
-        if (take.length >= 6) break;
+        if (take.length >= ch.takeMax) break;
         take.push(e); sum += e.s.amount; tauMax = e.tau;
         const g = this.estG(tg, tauMax);
         const loss = this.pathLoss(e.s.c, tg, sum);
@@ -296,17 +323,25 @@ export class AIController {
       if (sum < need) continue;
       // не слать лишнего: берём минимально достаточные доли
       const value = this.targetValue(tg);
-      let score = value / (need + 20) / (1 + tauMax / 30);
+      let score = value / (need + ch.costOff) / (1 + tauMax / ch.distScale);
       const k2 = this.know[tg.id];
-      if (k2.owner >= 0 && this.inc.some((v) => v > 0)) score *= 1.15; // под давлением — бьём источник
+      if (k2.owner >= 0 && this.inc.some((v) => v > 0)) score *= ch.pressure; // под давлением — бьём источник
       plans.push({ tg, take, need, tauMax, score, sum });
     }
     plans.sort((a, b) => b.score - a.score);
     const usedSrc = new Set();
-    let ops = 0;
+    let ops = 0, expOps = 0, enOps = 0;
     for (const p of plans) {
       if (ops >= df.maxOps) break;
       if (p.take.some((e) => usedSrc.has(e.s.c.id))) continue;
+      const neutral = this.know[p.tg.id].owner < 0;
+      if (neutral) { if (ch.expandOps > 0 && expOps >= ch.expandOps) continue; }
+      else {
+        if (t < ch.warmup && this.incTotal === 0 && !(t - (this.lostAt[p.tg.id] ?? -999) < 30)) continue; // «разгон»: пока не тронули — не лезем
+        if (ch.enemyOps > 0 && enOps >= ch.enemyOps) continue;
+        if (t - this.lastEnemyOp < ch.enemyCd * this.impatience()) continue;
+        if (p.need < ch.enemyMinSum) continue;
+      }
       // доли: распределяем need между источниками (ближайшие — первыми)
       let left = p.need;
       const sends = [];
@@ -332,6 +367,7 @@ export class AIController {
       this.stats.attacks++;
       this.lastTarget = p.tg;
       ops++;
+      if (neutral) expOps++; else { enOps++; this.lastEnemyOp = t; }
     }
   }
 

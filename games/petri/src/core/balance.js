@@ -52,6 +52,23 @@ export const ABILITIES = {
 };
 export const ABILITY_ORDER = ['toxin', 'antibiotic', 'nutrient', 'viscosity'];
 
+// ——— ИИ: общие «ручки» (значения по умолчанию; характеры и сложности переопределяют) ———
+// Все числа, которыми ИИ принимает решения, живут здесь: их подбирает скрипт поиска баланса.
+export const AI_BASE = {
+  // оборона / резерв гарнизона дома
+  reserveMin: 5, reserveMul: 1.0, reserveCap: 0.92, defPool: 1.0, defMin: 3, defReach: 4, lockSmart: 1, lockMul: 1.5, lockBuf: 6, thrRange: 520, thrFall: 760, thrW: 0.75,
+  // нетерпение: со временем резерв и запас силы при атаке тают (patience — множитель времени)
+  patience: 1.0, patStart: 120, patSpan: 300, patFloor: 0.05, marginStart: 120, marginSpan: 300, marginMin: 1,
+  // атака
+  margin: 1.2, neutralMargin: 1.22, sendFrac: 0.85, srcMin: 3, takeMax: 6,
+  distScale: 30, costOff: 20, pressure: 1.15, expandOps: 0, enemyOps: 0,
+  expand: 1.0, enemyBias: 1.0, fightBias: 0.0, fightWin: 25, fightHot: 0.9, weakThr: 0.45, weakMul: 0.5,
+  recapBonus: 0.0, recapWin: 40, enemyMinSum: 0, enemyCd: 0, warmup: 0,
+  // экономика
+  upFill: 0.9, upKeep: 6, upMax: 2, upMinCells: 0, upFront: 1.0, phagoP: 0.55,
+  intervalMul: 1.0,
+};
+
 // Сложность ИИ
 export const DIFFICULTY = {
   easy:   { name: 'Лёгкий',  interval: 1.6, noise: 0.35, ability: 0.15, growth: 1.0,  marginAdd: 0.30, maxOps: 1, react: 0.5 },
@@ -59,11 +76,35 @@ export const DIFFICULTY = {
   hard:   { name: 'Сложный', interval: 0.85, noise: 0.05, ability: 0.95, growth: 1.1,  marginAdd: 0.0,  maxOps: 3, react: 1.0 },
 };
 
-// Характеры штаммов
+// Характеры штаммов (переопределяют AI_BASE). Значения подобраны поиском по сидам, см. отчёт о балансе.
 export const CHARACTERS = {
-  predator:   { name: 'Хищник',      margin: 1.15, reserveMul: 0.45, reserveMin: 3,  sendFrac: 0.80, upFill: 0.97, intervalMul: 0.80, expand: 0.9, enemyBias: 1.35, fightBias: 0.0, patience: 1.0 },
-  colonizer:  { name: 'Колонизатор', margin: 1.35, reserveMul: 1.0, reserveMin: 5,  sendFrac: 0.90, upFill: 0.82, intervalMul: 1.10, expand: 1.5, enemyBias: 0.95, fightBias: 0.0, patience: 1.0 },
-  scavenger:  { name: 'Падальщик',   margin: 1.20, reserveMul: 0.7, reserveMin: 4,  sendFrac: 0.85, upFill: 0.9, intervalMul: 0.95, expand: 1.0, enemyBias: 1.1,  fightBias: 1.0, patience: 1.0 },
+  predator: {
+    name: 'Хищник',
+    // осторожность
+    reserveMin: 15, reserveMul: 0.45, defPool: 1,
+    // цели и сила удара
+    margin: 1.12, neutralMargin: 1.22, sendFrac: 0.8, takeMax: 6, expand: 0.9, enemyBias: 1.833, fightBias: 0,
+    // темп
+    intervalMul: 0.8, patience: 1, warmup: 0, enemyCd: 4.8, upFill: 0.97,
+  },
+  colonizer: {
+    name: 'Колонизатор',
+    // осторожность
+    reserveMin: 15, reserveMul: 1, defPool: 1,
+    // цели и сила удара
+    margin: 1.35, neutralMargin: 1.22, sendFrac: 0.9, takeMax: 6, expand: 1.5, enemyBias: 0.95, fightBias: 0,
+    // темп
+    intervalMul: 1.1, patience: 0.387, warmup: 0, enemyCd: 9, upFill: 0.82,
+  },
+  scavenger: {
+    name: 'Падальщик',
+    // осторожность
+    reserveMin: 15, reserveMul: 0.7, defPool: 1,
+    // цели и сила удара
+    margin: 1.2, neutralMargin: 1.252, sendFrac: 0.85, takeMax: 5, expand: 1, enemyBias: 1.1, fightBias: 1,
+    // темп
+    intervalMul: 0.95, patience: 1, warmup: 0, enemyCd: 4.8, upFill: 0.9,
+  },
   passive:    { name: 'Пассивный',   margin: 9.0,  reserveMul: 2.0, reserveMin: 10, sendFrac: 0.0,  upFill: 0.85, intervalMul: 2.0,  expand: 0.0, enemyBias: 0.0,  fightBias: 0.0, patience: 0.0, passive: true },
 };
 export const CHARACTER_ORDER = ['predator', 'colonizer', 'scavenger'];

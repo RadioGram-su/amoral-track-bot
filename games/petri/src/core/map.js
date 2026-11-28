@@ -38,7 +38,7 @@ function pickLevel(rng) {
   return r < 0.58 ? 1 : r < 0.88 ? 2 : 3;
 }
 function neutralGarrison(level, rng) {
-  const r = { 1: [5, 14], 2: [12, 22], 3: [20, 30] }[level];
+  const r = { 1: [7, 17], 2: [14, 24], 3: [22, 30] }[level];
   return Math.round(rng.range(r[0], r[1]));
 }
 function pickType(rng, unlocked, pSpecial) {

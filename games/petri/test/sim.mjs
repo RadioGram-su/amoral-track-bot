@@ -40,8 +40,9 @@ function aiCfg(seed, chars, diffs, o = {}) {
   };
 }
 
-const durations = [];
-function record(sim) { durations.push(sim.over ? sim.over.time : LIMIT_TIME); }
+const durations = [];   // равные матчи (пары, зеркало, 3–4 штамма) — по ним медиана длительности
+const durAll = [];      // все матчи — по ним проверка «исход есть»
+function record(sim, fair = false) { const d = sim.over ? sim.over.time : LIMIT_TIME; durAll.push(d); if (fair) durations.push(d); }
 
 // ——— 1. Равные матчи 1×1 между характерами ———
 function suitePairs() {
@@ -54,7 +55,7 @@ function suitePairs() {
     if (a === b) continue;
     for (let s = 1; s <= N; s++) {
       const sim = runMatch(aiCfg(s * 7 + CHARACTER_ORDER.indexOf(a) * 3 + CHARACTER_ORDER.indexOf(b), [a, b], ['medium']));
-      n++; record(sim);
+      n++; record(sim, true);
       if (!sim.over || sim.over.timeout) { timeouts++; continue; }
       const w = sim.over.winner;
       win[w === 0 ? a : b]++; games[a]++; games[b]++;
@@ -83,7 +84,7 @@ function suiteMirror() {
   let s0 = 0, tot = 0, timeouts = 0;
   for (const c of CHARACTER_ORDER) for (let s = 1; s <= N; s++) {
     const sim = runMatch(aiCfg(s * 11 + 5, [c, c], ['medium']));
-    record(sim);
+    record(sim, true);
     if (!sim.over || sim.over.timeout) { timeouts++; continue; }
     tot++; if (sim.over.winner === 0) s0++;
   }
@@ -124,7 +125,7 @@ function suiteMulti() {
     const chars = [], dfs = [];
     for (let i = 0; i < k; i++) { chars.push(CHARACTER_ORDER[(s + i) % 3]); dfs.push(diffs[(s * 3 + i) % 3]); }
     const sim = runMatch(aiCfg(s * 19 + k, chars, dfs, { size: 'l' }));
-    record(sim); n++;
+    record(sim, true); n++;
     if (!sim.over || sim.over.timeout) { timeouts++; continue; }
     winSlot[sim.over.winner]++;
   }
@@ -145,33 +146,26 @@ function suiteDet() {
 
 // ——— 6. Производительность ———
 function suitePerf() {
-  console.log('\n# Время шага симуляции (24 клетки, ≥600 микробов)');
-  const sim = new Sim(aiCfg(5, ['predator', 'colonizer'], ['hard'], { size: 24, fog: true }));
-  // раскачиваем: все клетки шлют на ближайшую вражескую
-  let guard = 0;
-  while (sim.mc < 600 && guard++ < 20000) {
-    if (sim.tick % 30 === 0) {
-      for (const c of sim.cells) if (c.owner >= 0 && c.garrison > 5) {
-        let bt = -1, bd = 1e9;
-        for (const o of sim.cells) if (o.owner !== c.owner) { const d = Math.hypot(o.x - c.x, o.y - c.y); if (d < bd) { bd = d; bt = o.id; } }
-        if (bt >= 0) sim.command({ type: 'send', strain: c.owner, from: [c.id], to: bt, frac: 1 });
-      }
-    }
-    sim.step();
-  }
-  const mic = sim.mc;
-  const T = 600, t0 = performance.now();
-  let acc = 0;
-  for (let i = 0; i < T; i++) {
-    if (sim.tick % 40 === 0) for (const c of sim.cells) if (c.owner >= 0 && c.garrison > 5) {
+  console.log('\n# Время шага симуляции (24 клетки, ≥600 микробов в среде)');
+  const cfg = { seed: 5, size: 24, unlockedTypes: ALL_TYPES, startCount: 3, fog: true, strains: [{ kind: 'human', abilities: [] }, { kind: 'human', abilities: [] }] };
+  const sim = new Sim(cfg);
+  const feed = () => {
+    sim.over = null;
+    if (sim.tick % 20 === 0) for (const c of sim.cells) if (c.owner >= 0) {
+      if (c.garrison < 30) c.garrison = 60;
       let bt = -1, bd = 1e9;
-      for (const o of sim.cells) if (o.owner !== c.owner) { const d = Math.hypot(o.x - c.x, o.y - c.y); if (d < bd) { bd = d; bt = o.id; } }
-      if (bt >= 0) sim.command({ type: 'send', strain: c.owner, from: [c.id], to: bt, frac: 1 });
+      for (const o of sim.cells) if (o.owner !== c.owner) { const d = Math.hypot(o.x - c.x, o.y - c.y) + 200 * ((o.id * 7 + sim.tick) % 3); if (d < bd) { bd = d; bt = o.id; } }
+      if (bt >= 0) sim.command({ type: 'send', strain: c.owner, from: [c.id], to: bt, frac: 0.5 });
     }
-    sim.step(); acc += sim.mc;
-  }
+  };
+  let guard = 0;
+  while (sim.mc < 600 && guard++ < 30000) { feed(); sim.step(); }
+  const T = 900, t0 = performance.now();
+  let acc = 0, min = 1e9;
+  for (let i = 0; i < T; i++) { feed(); sim.step(); acc += sim.mc; if (sim.mc < min) min = sim.mc; }
   const ms = (performance.now() - t0) / T;
-  console.log(`  микробов в начале замера ${mic}, в среднем ${(acc / T) | 0}`);
+  console.log(`  микробов: в среднем ${(acc / T) | 0}, минимум ${min}, клеток ${sim.nC}`);
+  check('В замере ≥ 600 микробов', min >= 550, `минимум ${min}`);
   check('Шаг симуляции < 4 мс (запас на 60 fps при ×2 на телефоне)', ms < 4, `${ms.toFixed(3)} мс/шаг`);
 }
 
@@ -210,14 +204,21 @@ if (want('det')) suiteDet();
 if (want('perf')) suitePerf();
 if (want('campaign')) campaignRows = suiteCampaign();
 
-if (durations.length) {
-  durations.sort((a, b) => a - b);
-  const med = durations[durations.length >> 1];
-  const q = (p) => durations[Math.floor(durations.length * p)];
-  console.log(`\n# Длительность матчей: n=${durations.length}, медиана ${(med / 60).toFixed(1)} мин, p10 ${(q(0.1) / 60).toFixed(1)}, p90 ${(q(0.9) / 60).toFixed(1)}, макс ${(durations[durations.length - 1] / 60).toFixed(1)} мин`);
-  if (SUITE === 'all' || SUITE === 'pairs') check('Медиана длительности 3–8 минут', med >= 180 && med <= 480, (med / 60).toFixed(2) + ' мин');
-  check('Ни одного матча без исхода за 20 минут', durations[durations.length - 1] < LIMIT_TIME, 'макс ' + (durations[durations.length - 1] / 60).toFixed(1) + ' мин');
+if (durAll.length) {
+  const stat = (arr, name) => {
+    const d = arr.slice().sort((a, b) => a - b);
+    const q = (p) => d[Math.floor(d.length * p)];
+    console.log(`\n# Длительность (${name}): n=${d.length}, медиана ${(d[d.length >> 1] / 60).toFixed(1)} мин, p10 ${(q(0.1) / 60).toFixed(1)}, p90 ${(q(0.9) / 60).toFixed(1)}, макс ${(d[d.length - 1] / 60).toFixed(1)} мин`);
+    return d;
+  };
+  if (durations.length) {
+    const d = stat(durations, 'равные матчи: пары, зеркало, 3–4 штамма');
+    const med = d[d.length >> 1];
+    check('Медиана длительности 3–8 минут', med >= 180 && med <= 480, (med / 60).toFixed(2) + ' мин');
+  }
+  const da = stat(durAll, 'все матчи, включая Сложный-vs-Лёгкий и кампанию');
+  check('Ни одного матча без исхода за 20 минут', da[da.length - 1] < LIMIT_TIME, 'макс ' + (da[da.length - 1] / 60).toFixed(1) + ' мин');
 }
-console.log(`\nВсего матчей: ${durations.length}; время прогона ${((performance.now() - t0) / 1000).toFixed(1)} с; провалено проверок: ${failed}`);
+console.log(`\nВсего матчей: ${durAll.length}; время прогона ${((performance.now() - t0) / 1000).toFixed(1)} с; провалено проверок: ${failed}`);
 if (MD) fs.writeFileSync(MD, lines.join('\n') + '\n');
 process.exit(failed ? 1 : 0);

@@ -85,7 +85,7 @@ export const CHARACTERS = {
     // цели и сила удара
     margin: 1.12, neutralMargin: 1.22, sendFrac: 0.8, takeMax: 6, expand: 0.9, enemyBias: 1.833, fightBias: 0,
     // темп
-    intervalMul: 0.8, patience: 1, warmup: 0, enemyCd: 4.8, upFill: 0.97,
+    intervalMul: 0.8, patience: 1, warmup: 0, enemyCd: 12, upFill: 0.97,
   },
   colonizer: {
     name: 'Колонизатор',
@@ -94,7 +94,7 @@ export const CHARACTERS = {
     // цели и сила удара
     margin: 1.35, neutralMargin: 1.22, sendFrac: 0.9, takeMax: 6, expand: 1.5, enemyBias: 0.95, fightBias: 0,
     // темп
-    intervalMul: 1.1, patience: 0.387, warmup: 0, enemyCd: 9, upFill: 0.82,
+    intervalMul: 1.1, patience: 0.387, warmup: 0, enemyCd: 20, upFill: 0.82,
   },
   scavenger: {
     name: 'Падальщик',
@@ -103,7 +103,7 @@ export const CHARACTERS = {
     // цели и сила удара
     margin: 1.2, neutralMargin: 1.252, sendFrac: 0.85, takeMax: 5, expand: 1, enemyBias: 1.1, fightBias: 1,
     // темп
-    intervalMul: 0.95, patience: 1, warmup: 0, enemyCd: 4.8, upFill: 0.9,
+    intervalMul: 0.95, patience: 1, warmup: 0, enemyCd: 12, upFill: 0.9,
   },
   passive:    { name: 'Пассивный',   margin: 9.0,  reserveMul: 2.0, reserveMin: 10, sendFrac: 0.0,  upFill: 0.85, intervalMul: 2.0,  expand: 0.0, enemyBias: 0.0,  fightBias: 0.0, patience: 0.0, passive: true },
 };

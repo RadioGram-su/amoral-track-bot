@@ -5,8 +5,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 const SELF = fileURLToPath(import.meta.url);
 const CANDS = {
-  10: [{ cells: 20, fog: true, en: [['predator', 'easy'], ['colonizer', 'easy'], ['passive', null]] }, { cells: 20, fog: true, en: [['scavenger', 'easy'], ['colonizer', 'easy'], ['passive', null]] }],
-  11: [{ cells: 20, fog: true, en: [['scavenger', 'easy'], ['colonizer', 'easy']] }, { cells: 20, fog: true, en: [['colonizer', 'easy'], ['predator', 'easy']] }],
+  10: [{ cells: 20, fog: true, en: [['scavenger', 'easy'], ['passive', null], ['passive', null]] }, { cells: 18, fog: true, en: [['colonizer', 'easy'], ['passive', null], ['passive', null]] }],
 };
 const CHARS = { predator: 1, colonizer: 1, scavenger: 1, passive: 1 };
 

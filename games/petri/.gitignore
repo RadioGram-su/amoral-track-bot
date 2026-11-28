@@ -3,3 +3,4 @@ android/local.properties
 android/.gradle/
 android/build/
 android/app/build/
+tools/tune/runs/

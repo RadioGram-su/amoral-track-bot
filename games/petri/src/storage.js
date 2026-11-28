@@ -21,6 +21,7 @@ export function data() {
     parsed = null;
   }
   mem = Object.assign(clone(DEFAULTS), parsed || {});
+  mem.settings = Object.assign({}, DEFAULTS.settings, mem.settings || {});
   return mem;
 }
 

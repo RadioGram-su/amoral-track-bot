@@ -57,7 +57,8 @@ export function renderJournal(root, st, meta, actionsHtml) {
   const win = !!(st.result && st.result.win);
   const { stars, record } = recordResult(st, meta);
   const title = meta.kind === 'campaign' ? `Препарат ${meta.level} · ${esc(LEVELS[meta.level - 1].title)}` : `Быстрый бой · ${esc(DIFFICULTY[meta.difficulty].name)}`;
-  const outcome = win ? 'Победа' : st.result && st.result.winner === null ? 'Ничья' : 'Поражение';
+  const byArea = st.result && st.result.reason === 'time';
+  const outcome = (win ? 'Победа' : st.result && st.result.winner === null ? 'Ничья' : 'Поражение') + (byArea ? ' по площади' : '');
   const rows = st.strains.map((s, i) => {
     const sent = st.stats.sent[i] || 0;
     const caps = st.stats.captures.filter((c) => c.s === i).length;
@@ -138,7 +139,7 @@ function drawChart(canvas, st) {
     let last = null;
     hist.forEach((row, k) => {
       const x = X(row.t);
-      const y = Y(row.garrison[i]);
+      const y = Y(row.garrison[i] + (row.micro[i] || 0));
       if (k === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
       last = { x, y };

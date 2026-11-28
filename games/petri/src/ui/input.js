@@ -34,7 +34,7 @@ export function attachInput(canvas, cam) {
   };
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (app.mode !== 'game' || !app.st) return;
+    if (app.mode !== 'game' || !app.st || g) return;
     audio.ensure();
     const st = app.st;
     const p = local(e);
@@ -101,6 +101,7 @@ export function attachInput(canvas, cam) {
               audio.play('send');
               app.actions.buzz(8);
               app.actions.tutorialEvent('send', { from, to: target });
+              if (from.length >= 2) app.actions.tutorialEvent('chain', { from });
             }
           }
         }

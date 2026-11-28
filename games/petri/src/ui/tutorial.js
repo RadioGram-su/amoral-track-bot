@@ -36,12 +36,13 @@ export function startTutorial(level) {
     return;
   }
   app.tutorial = { level, steps, i: 0 };
-  step = 0;
+  lastKey = '';
   root.classList.remove('hidden');
   render();
 }
 
 export function skipTutorial() {
+  lastKey = '';
   app.tutorial = null;
   root.classList.add('hidden');
   root.innerHTML = '';
@@ -86,7 +87,7 @@ export function updateTutorial(st, cam, t) {
   let anchor = null;
   if (cur.id === 'send') {
     const a = own.slice().sort((p, q) => q.garrison - p.garrison)[0];
-    const b = neutral.slice().sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[0];
+    const b = a ? neutral.slice().sort((p, q) => (p.level - q.level) * 400 + Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[0] : null;
     anchor = a ? toScreen(cam, a.x, a.y) : null;
     if (a && b) {
       const pa = toScreen(cam, a.x, a.y);

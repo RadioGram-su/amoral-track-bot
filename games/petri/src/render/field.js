@@ -27,7 +27,7 @@ export function makeField(seed) {
       fine[i] = 0.5 + 0.5 * n2(x * 0.09 + 7, y * 0.09 - 3);
     }
   }
-  return { canvas, ctx, img, tmp: new Float32Array(N * 4), warpX, warpY, fine, noise: n2, waves: [] };
+  return { canvas, ctx, img, tmp: new Float32Array(N * 4), mid: new Float32Array(N * 4), warpX, warpY, fine, noise: n2, waves: [] };
 }
 
 // Пишет поле в canvas. st — состояние матча, fieldState — из makeField.
@@ -111,7 +111,7 @@ function softenField(f) {
       }
     }
   };
-  const mid = new Float32Array(N * 4);
+  const mid = f.mid;
   pass(t, mid, 1, GW);
   pass(mid, t, GW, GH);
   for (let i = 0; i < N; i++) {

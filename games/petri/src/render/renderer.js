@@ -3,14 +3,14 @@ import { W, H, GW, GH, FOCUS, CELL } from '../core/balance.js';
 
 const CELL_R = CELL.radius;
 import { inFocus } from '../core/fog.js';
-import { makeRng } from '../core/rng.js';
+import { makeRng, hashSeed } from '../core/rng.js';
 import { makeCamera, fitCamera, worldMatrix, toScreen } from './camera.js';
 import { buildBackground, buildOverlay, roundRect } from './background.js';
 import { makeField, paintField } from './field.js';
-import { makeView, bump, stepView, drawCell, drawLinks } from './cellview.js';
+import { makeView, bump, stepView, drawCell, drawLinks, setMotionScale } from './cellview.js';
 import { makeSprites, drawMicrobes } from './microbesview.js';
 import { makeFX, addFX, stepFX, drawFX } from './fx.js';
-import { dye, INK, rgba } from './palette.js';
+import { dye, INK, INK_SOFT, rgba } from './palette.js';
 
 const mk = (w, h) => {
   const c = document.createElement('canvas');
@@ -20,6 +20,7 @@ const mk = (w, h) => {
 };
 
 export function createRenderer(canvas) {
+  if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) setMotionScale(0.35);
   const cam = makeCamera();
   const sprites = makeSprites();
   return {
@@ -70,12 +71,13 @@ export function resizeRenderer(r, cssW, cssH, dpr) {
 export function bindMatch(r, st, seedKey) {
   if (r.seedKey === seedKey && r.views.length === st.cells.length) return;
   r.seedKey = seedKey;
-  const rng = makeRng(String(seedKey).length * 7919 + st.cells.length);
+  const rng = makeRng((hashSeed(String(seedKey)) ^ (st.cells.length * 7919)) >>> 0);
   r.views = st.cells.map((c) => makeView(c, rng.fork('cell' + c.id)));
-  r.field = makeField(st.seed ? String(st.seed).length * 31 + 7 : 17);
+  r.field = makeField(hashSeed(String(st.seed)));
   r.fx = makeFX(rng.fork('fx'));
   r.fieldDirty = true;
   r.dyeWaves = [];
+  r.pendingRings = [];
   r.bubbles = [0, 1, 2, 3].map((i) => ({ x: 180 + i * 210 + rng.range(-60, 60), y: 260 + rng.range(0, 1200), r: rng.range(16, 30), ph: rng.range(0, 6), vx: rng.range(-3, 3), vy: rng.range(-2, 2) }));
   r.maskCtx = r.maskSmall.getContext('2d');
 }
@@ -196,7 +198,7 @@ export function drawFrame(r, st, t, dt, ui) {
   }
   stepFX(r.fx, t, dt);
   r.dyeWaves = r.dyeWaves.filter((w) => t - w.t0 < 2.8);
-  r.fieldDirty = r.fieldDirty || r.frameNo % 4 === 0 || r.dyeWaves.length > 0;
+  r.fieldDirty = r.fieldDirty || r.dyeWaves.length > 0;
   if (r.fieldDirty) {
     r.field.waves = r.dyeWaves.map((w) => ({ x: w.x, y: w.y, s: w.s, r: ((t - w.t0) / 2.8) * 420, fade: 1 - (t - w.t0) / 2.8 }));
     paintField(r.field, st);
@@ -259,6 +261,13 @@ function drawWorld(r, st, t, ctx, ui, focusFn, dt) {
   // Микробы: вне фокуса скрыты (туман).
   drawMicrobes(ctx, st, r.sprites, (m) => focusFn(m.x, m.y));
   drawFX(ctx, r.fx, t, px);
+  if (r.fx.haze > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.1 * r.fx.haze;
+    ctx.fillStyle = rgba(INK_SOFT, 1);
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
   // Пузырьки на стекле — впереди, слегка размыты (дыхание фокуса).
   drawBubbles(ctx, r, t, dt);
   ctx.restore();
@@ -319,7 +328,7 @@ function composeFog(r, st, t, ui) {
   mk2.clearRect(0, 0, W2, H2);
   const m = worldMatrix(r.cam).map((v) => v * dpr);
   // Свои колонии — по растру (сглаженный край).
-  const ms = r.maskCtx;
+  const ms = r.maskSmall.getContext('2d');
   ms.clearRect(0, 0, GW, GH);
   const img = ms.createImageData(GW, GH);
   const reg = st.colony.map;

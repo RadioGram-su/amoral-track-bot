@@ -43,6 +43,7 @@ function resize() {
 
 function startDemo() {
   clearTimeout(demoTimer);
+  demoTimer = 0;
   const seed = 'menu-' + Math.floor(Math.random() * 1e6);
   const cfg = quickConfig({ seed, enemies: 3, difficulty: 'medium', fog: false, size: 18 });
   cfg.strains.forEach((s, i) => {
@@ -94,7 +95,7 @@ function goMenu() {
 }
 
 function showResult() {
-  if (app.mode !== 'game' || !app.st.over) return;
+  if (!app.st || !app.st.over || app.mode === 'menu' || app.mode === 'title') return;
   app.mode = 'result';
   hideHud();
   closeRadial();
@@ -184,7 +185,7 @@ app.actions = {
     setTimeout(() => (app.resetArmed = false), 3000);
   },
   pause() {
-    if (app.mode !== 'game') return;
+    if (app.mode !== 'game' || (app.st && app.st.over)) return;
     app.mode = 'pause';
     closeRadial();
     screens.showPause();
@@ -244,6 +245,7 @@ app.actions = {
 // ---------- Ввод с клавиатуры (десктоп) и видимость вкладки ----------
 
 window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
   if (e.code === 'Space') {
     e.preventDefault();
     if (app.mode === 'game') app.actions.pause();
@@ -295,9 +297,12 @@ function tick(now) {
     fpsFrames = 0;
     fpsWindow = 0;
     // Адаптация качества: ниже 45 fps — без размытия тумана; ниже 32 — меньше пикселей.
-    if (lastFps < 45 && !renderer.lowQ) {
+    if (lastFps < 45) {
       renderer.lowQ = true;
       app.lowQ = true;
+    } else if (lastFps > 56) {
+      renderer.lowQ = false;
+      app.lowQ = false;
     }
     if (lastFps < 32 && dprCur > 1) {
       dprCur = Math.max(1, dprCur - 0.5);

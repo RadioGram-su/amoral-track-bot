@@ -305,6 +305,8 @@ export function step(st) {
   }
   st.t += DT;
   st.steps++;
+  // Итог считается по счётчикам конца шага (захваты этого шага уже учтены).
+  recountCells(st);
   checkEnd(st);
 }
 

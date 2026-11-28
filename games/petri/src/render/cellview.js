@@ -45,8 +45,15 @@ export function makeView(c, rng) {
 const dirs = new Array(NODES);
 for (let i = 0; i < NODES; i++) dirs[i] = i * (Math.PI * 2 / NODES);
 
+// Множитель движения: при prefers-reduced-motion импульсы мембран слабее.
+export let motionScale = 1;
+export function setMotionScale(k) {
+  motionScale = k;
+}
+
 // Вмятина/выпячивание на угле ang: гауссова присыпка целевых смещений.
 export function bump(v, ang, amp, width) {
+  amp *= motionScale;
   for (let i = 0; i < NODES; i++) {
     let d = dirs[i] - ang;
     d = Math.atan2(Math.sin(d), Math.cos(d));

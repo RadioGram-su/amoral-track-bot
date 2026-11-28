@@ -87,6 +87,7 @@ export function showCampaign() {
     cards += `<button class="prep${locked ? ' locked' : ''}" ${locked ? 'disabled' : `data-act="startCampaign" data-n="${n}"`}>
       <span class="pn mono">${String(n).padStart(2, '0')}</span>
       <span class="pt">${esc(LEVELS[n - 1].title)}</span>
+      <span class="pl mono">до ${fmtT(LEVELS[n - 1].par)}</span>
       ${locked ? '<span class="mono pl">закрыт</span>' : starsHtml(stars)}
     </button>`;
   }

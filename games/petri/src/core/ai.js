@@ -121,7 +121,7 @@ export function aiDecide(st, s) {
     for (const o of st.cells) {
       if (o === c) continue;
       const d = dist(c.x, c.y, o.x, o.y);
-      if (o.owner !== s && o.owner !== -1 && d < nearest) nearest = d;
+      if (o.owner !== s && o.owner !== -1 && d < nearest && inFocus(st, s, o.x, o.y)) nearest = d;
       if (o.owner === s && d <= CELL.symbiontRange) nb++;
     }
     let spec;
@@ -224,7 +224,8 @@ export function aiDecide(st, s) {
     }
     if (!cast && abil.includes('viscosity') && ready('viscosity') && p >= 50) {
       let incoming = 0;
-      for (const m of st.microbes) if (!m.dead && m.s !== s && st.cells[m.to].owner === s) incoming++;
+      // Только видимые стайки: ИИ не жульничает с туманом.
+      for (const m of st.microbes) if (!m.dead && m.s !== s && st.cells[m.to].owner === s && inFocus(st, s, m.x, m.y)) incoming++;
       if (incoming >= 25) cast = { type: 'ability', s, id: 'viscosity', target: null };
     }
     if (!cast && !ch.passive && abil.includes('antibiotic') && ready('antibiotic') && p >= 40) {
@@ -232,10 +233,10 @@ export function aiDecide(st, s) {
       let bestN = 0;
       for (let i = 0; i < st.microbes.length; i += 3) {
         const pm = st.microbes[i];
-        if (pm.dead) continue;
+        if (pm.dead || !inFocus(st, s, pm.x, pm.y)) continue;
         let n = 0;
         for (const m of st.microbes) {
-          if (m.dead || m.s === s) continue;
+          if (m.dead || m.s === s || !inFocus(st, s, m.x, m.y)) continue;
           if (dist(m.x, m.y, pm.x, pm.y) <= ABILITY_R) n++;
         }
         if (n > bestN) {

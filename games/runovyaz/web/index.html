@@ -36,7 +36,9 @@ body.muted #btnSound .off{display:block}
 .ov{position:absolute;inset:0;display:none;z-index:20;flex-direction:column;align-items:center;justify-content:center;text-align:center;
   padding:calc(env(safe-area-inset-top,0px) + 12px) 18px calc(env(safe-area-inset-bottom,0px) + 12px)}
 .ov.show{display:flex}
-.scrim{background:linear-gradient(180deg,rgba(7,5,18,.78) 0%,rgba(7,5,18,.18) 38%,rgba(7,5,18,.18) 62%,rgba(7,5,18,.86) 100%)}
+.scrim{background:linear-gradient(180deg,rgba(7,5,18,.22) 0%,rgba(7,5,18,.1) 24%,rgba(7,5,18,.55) 40%,rgba(7,5,18,.5) 70%,rgba(7,5,18,.3) 100%)}
+#menu{justify-content:flex-start;padding-top:calc(env(safe-area-inset-top,0px) + 25vh)}
+#menu .sub,#menu .how,#menu .tap,#menu .rec{text-shadow:0 2px 12px rgba(7,5,18,.95),0 0 3px rgba(7,5,18,.9)}
 .scrim2{background:rgba(7,5,18,.72)}
 h1.title{margin:0;font-size:clamp(46px,15.5vw,92px);line-height:.95;font-weight:900;letter-spacing:.04em;text-transform:uppercase;
   background:linear-gradient(180deg,#fff 8%,#e6d9ff 38%,#a77bff 78%,#6a3bd6 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
@@ -132,6 +134,7 @@ h1.title{margin:0;font-size:clamp(46px,15.5vw,92px);line-height:.95;font-weight:
       <button class="btn primary" id="pbResume" type="button">Продолжить</button>
       <button class="btn" id="pbRestart" type="button">Заново</button>
       <button class="btn" id="pbSound" type="button">Звук: вкл</button>
+      <button class="btn" id="pbMenu" type="button">В меню</button>
     </div>
   </div>
 
@@ -164,6 +167,7 @@ h1.title{margin:0;font-size:clamp(46px,15.5vw,92px);line-height:.95;font-weight:
       <div class="wide">Лучшая реакция<b id="ovReact">—</b></div>
     </div>
     <div class="tap wait" id="ovTap">Тапни, чтобы снова</div>
+    <button class="btn" id="ovMenu" type="button" style="width:auto;padding:0 26px;margin-top:6px">В меню</button>
   </div>
 </div>
 <script>
@@ -757,8 +761,12 @@ const Snd = (function () {
 })();
 
 function vibrate(ms) {
-  if (!prefs.sound) return;
-  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* ничего */ }
+  if (!prefs.sound || G.demo) return;
+  try {
+    // Chrome блокирует vibrate до первого жеста пользователя (и пишет это в консоль как ошибку)
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    if (navigator.vibrate) navigator.vibrate(ms);
+  } catch (e) { /* ничего */ }
 }
 // ============================================================================
 //  ГРАФИКА: спрайты свечения, пулы частиц, осколки, статический фон
@@ -941,10 +949,12 @@ function drawTexts() {
       sc = age < 0.22 ? easeOutBack(age / 0.22) * 1.0 : 1 + Math.sin(age * 9) * 0.015;
       al = age > 0.75 ? (1 - age) / 0.25 : 1;
     } else { sc = age < 0.12 ? 0.6 + 0.4 * (age / 0.12) : 1; al = age > 0.55 ? (1 - age) / 0.45 : 1; }
-    ctx.save();
-    ctx.translate(t.x, t.y); ctx.scale(sc, sc);
-    ctx.globalAlpha = clamp(al, 0, 1);
     ctx.font = '800 ' + t.size + 'px ' + FONT;
+    const hw = ctx.measureText(t.s).width * sc / 2 + 8;
+    const px = hw * 2 < WORLD_W ? clamp(t.x, hw, WORLD_W - hw) : WORLD_W / 2;
+    ctx.save();
+    ctx.translate(px, t.y); ctx.scale(sc, sc);
+    ctx.globalAlpha = clamp(al, 0, 1);
     if (t.kind === 1) {
       ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(20,6,40,0.9)'; ctx.strokeText(t.s, 0, 0);
       const gr = ctx.createLinearGradient(0, -t.size / 2, 0, t.size / 2);
@@ -1236,7 +1246,7 @@ function spawnSwarm() {
 // ---------- волны ----------
 function buildQueue(n) {
   const q = [];
-  let budget = 4 + 2 * n;
+  let budget = n === 1 ? 4 : 4 + 2 * n;   // волна 1 — ровно 4 медленные искры (обучение), дальше 4 + 2N
   const boss = n % 5 === 0;
   if (boss) budget = Math.ceil(budget * 0.6);
   const list = [];
@@ -1356,13 +1366,13 @@ function hit(e, base, elem, o) {
     const mass = e.type === 'golem' ? 0.25 : e.type === 'boss' ? 0.04 : e.type === 'swarm' ? 1.4 : 1;
     const imp = Math.min(130, a * 2.4) * mass * (o.kb == null ? 1 : o.kb);
     e.kx += dx * imp; e.ky += dy * imp;
-    const sz = 13 + Math.min(11, a / 7) + (o.react ? 5 : 0);
+    const sz = 14 + Math.min(10, a / 7) + (o.react ? 5 : 0);
     addText(e.x + rnd(-8, 8), e.y - e.r - 6, String(Math.max(1, Math.round(a))), o.react ? '#fff6c4' : (ELEM_TXT[elem] || '#fff'), sz, 0, 0.85, -48);
     Snd.S.hit();
   } else {
     e.dotAcc += a;
     if (e.dotAcc >= 6 && e.dotT <= 0) {
-      addText(e.x + rnd(-6, 6), e.y - e.r - 4, String(Math.round(e.dotAcc)), ELEM_TXT[elem] || '#fff', 12, 0, 0.7, -34);
+      addText(e.x + rnd(-6, 6), e.y - e.r - 4, String(Math.round(e.dotAcc)), ELEM_TXT[elem] || '#fff', 14, 0, 0.7, -34);
       e.dotAcc = 0; e.dotT = 0.6;
     }
   }
@@ -2145,7 +2155,7 @@ function demoStep(dt) {
   // цель: враг в видимой зоне, предпочитаем плотные скопления
   let cand = null, bestN = -1;
   for (const e of G.enemies) {
-    if (e.dead || e.y < L.H * 0.1 || e.y > L.H * 0.66 || e.x < 40 || e.x > 360) continue;
+    if (e.dead || e.y < L.H * 0.06 || e.y > L.H * 0.3 || e.x < 40 || e.x > 360) continue;
     const n = enemiesNear(e.x, e.y, 80, 0).length + Math.random() * 0.6;
     if (n > bestN) { bestN = n; cand = e; }
   }
@@ -2175,11 +2185,16 @@ const BEAMCOL = (function () {
   g.fillStyle = gr; g.fillRect(0, 0, 64, 4); return c;
 })();
 const ICEBAND = (function () {
-  const c = mkCanvas(4, 64), g = c.getContext('2d');
+  const c = mkCanvas(128, 64), g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 64);
   gr.addColorStop(0, 'rgba(127,216,255,0)'); gr.addColorStop(0.3, 'rgba(180,235,255,0.5)'); gr.addColorStop(0.5, 'rgba(232,251,255,0.85)');
   gr.addColorStop(0.7, 'rgba(180,235,255,0.5)'); gr.addColorStop(1, 'rgba(127,216,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 4, 64); return c;
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 64);
+  g.globalCompositeOperation = 'destination-in';
+  const hg = g.createLinearGradient(0, 0, 128, 0);
+  hg.addColorStop(0, 'rgba(0,0,0,0)'); hg.addColorStop(0.14, 'rgba(0,0,0,1)'); hg.addColorStop(0.86, 'rgba(0,0,0,1)'); hg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = hg; g.fillRect(0, 0, 128, 64);
+  return c;
 })();
 
 // ---------- вспомогательное: глиф руны (иконка) ----------
@@ -2578,12 +2593,12 @@ function drawVortex(f) {
   ctx.globalCompositeOperation = 'lighter';
   glow(f.fiery ? SPR.orange : SPR.violet, f.x, f.y, Rr * 2.5, 0.38 * al);
   glow(f.fiery ? SPR.yellow : SPR.white, f.x, f.y, Rr * 0.5, 0.5 * al);
-  const arms = 3, per = pcLow(54);
+  const arms = 4, per = pcLow(70);
   for (let a = 0; a < arms; a++) {
     for (let j = 0; j < per; j++) {
       const u = j / per, ang = f.rot + a * TAU / arms + u * 5.4, rr = Rr * (0.06 + 0.94 * Math.pow(u, 0.85));
-      const sz = (5 + 11 * u) * (f.fiery ? 1.25 : 1);
-      ctx.globalAlpha = (0.2 + 0.55 * (1 - u * 0.5)) * al;
+      const sz = (6 + 13 * u) * (f.fiery ? 1.25 : 1);
+      ctx.globalAlpha = (0.28 + 0.6 * (1 - u * 0.5)) * al;
       ctx.drawImage(sprs[Math.min(2, (u * 3) | 0)], f.x + Math.cos(ang) * rr - sz / 2, f.y + Math.sin(ang) * rr * 0.92 - sz / 2, sz, sz);
     }
   }
@@ -2614,10 +2629,10 @@ function drawBeamFx(f) {
   const t = f.t, open = easeOutCubic(clamp(t / 0.1, 0, 1)), al = t < 0.3 ? 1 : clamp(1 - (t - 0.3) / (f.dur - 0.3), 0, 1);
   const w = f.w * open;
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = al * 0.95; ctx.drawImage(BEAMCOL, f.x - w * 1.25, 0, w * 2.5, L.H);
-  ctx.globalAlpha = al * 0.95; ctx.fillStyle = '#fffbe8'; ctx.fillRect(f.x - w * 0.09, 0, w * 0.18, L.H);
+  ctx.globalAlpha = al * 0.8; ctx.drawImage(BEAMCOL, f.x - w * 1.3, 0, w * 2.6, L.H);
+  ctx.globalAlpha = al * 0.9; ctx.fillStyle = '#fffbe8'; ctx.fillRect(f.x - w * 0.07, 0, w * 0.14, L.H);
   ctx.globalAlpha = al * 0.3; ctx.fillStyle = '#ffd96a'; ctx.fillRect(f.x - w * 0.5, 0, w, L.H);
-  ctx.globalAlpha = al * 0.9; ctx.drawImage(SPR.beam, f.x - w * 2.2, L.H * 0.78 - w * 2.2, w * 4.4, w * 4.4);
+  ctx.globalAlpha = al * 0.45; ctx.drawImage(SPR.beam, f.x - w * 2.2, L.H * 0.78 - w * 2.2, w * 4.4, w * 4.4);
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 function drawRayFx(f) {
@@ -2759,10 +2774,26 @@ function rrect(x, y, w, h, r) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 const hudHit = [];   // области иконок рун для тапов
+function drawMenuPanel() {   // в меню: нижняя панель с пятью рунами-«тизером»
+  const cw = L.cw, ch = L.ch, py = L.panelTop;
+  const pg = ctx.createLinearGradient(0, py, 0, ch); pg.addColorStop(0, 'rgba(20,11,48,0.96)'); pg.addColorStop(1, 'rgba(7,5,18,0.99)');
+  ctx.fillStyle = pg; ctx.fillRect(0, py, cw, ch - py);
+  ctx.fillStyle = 'rgba(179,136,255,0.55)'; ctx.fillRect(0, py, cw, 1.2);
+  const iw = 52, ih = 46, gap = 9, tot = 5 * iw + 4 * gap;
+  let ix = (cw - tot) / 2; const iy = py + 14;
+  ctx.textAlign = 'center';
+  for (const n of RUNES) {
+    const rn = RUNE[n];
+    ctx.fillStyle = 'rgba(28,14,66,0.92)'; rrect(ix, iy, iw, ih, 12); ctx.fill();
+    ctx.strokeStyle = rn.c; ctx.lineWidth = 1.6; ctx.globalAlpha = 0.85; rrect(ix, iy, iw, ih, 12); ctx.stroke(); ctx.globalAlpha = 1;
+    drawGlyph(ctx, n, ix + iw / 2, iy + ih / 2, 22, rn.c2, 2.4, 1);
+    ix += iw + gap;
+  }
+}
 function drawHud() {
   hudHit.length = 0;
   const cw = L.cw, ch = L.ch, st = L.safeT;
-  if (G.demo || G.screen === 'menu') return;
+  if (G.demo || G.screen === 'menu') { drawMenuPanel(); return; }
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
   // очки
   ctx.font = '800 26px ' + FONT;
@@ -2936,8 +2967,8 @@ function uiReady() { return performance.now() >= uiLock; }
 // ---------- переходы ----------
 function showMenu() {
   resetGame(true);
-  Snd.strokeEnd(); S.down = false; S.pts.length = 0;
-  syncUi();
+  Snd.strokeEnd(); S.down = false; S.pts.length = 0; demo.cur = null; demo.steps.length = 0; G.demoStroke = null;
+  syncUi(); lockUi(300);
 }
 function startGame() {
   Snd.unlock();
@@ -3119,11 +3150,13 @@ function bindUi() {
   el.btnPause.addEventListener('click', e => { if (G.screen === 'play') pauseGame(); });
   $('pbResume').addEventListener('click', () => resumeGame());
   $('pbRestart').addEventListener('click', () => startGame());
+  $('pbMenu').addEventListener('click', () => showMenu());
+  $('ovMenu').addEventListener('click', e => { e.stopPropagation(); if (G.screen === 'gameover' && G.over.ready) showMenu(); });
   $('pbSound').addEventListener('click', () => { Snd.unlock(); toggleSound(); });
   onTap(el.pause, e => { if (e.target === el.pause) resumeGame(); });
   onTap(el.menu, e => { if (G.screen === 'menu' && uiReady()) startGame(); });
   onTap(el.newrune, e => { if (uiReady()) closeNewRune(); });
-  onTap(el.over, e => { if (G.screen === 'gameover' && G.over.ready) startGame(); });
+  onTap(el.over, e => { if (e.target && e.target.closest && e.target.closest('#ovMenu')) return; if (G.screen === 'gameover' && G.over.ready) startGame(); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (G.screen === 'play') pauseGame(); Snd.suspend(); }
     else Snd.resume();
@@ -3270,7 +3303,7 @@ function snapshot() {
     record: { score: prefs.best.score, wave: prefs.best.wave }, newRecord: !!(G.over && G.over.newRec), overReady: !!(G.over && G.over.ready),
     overShown: !!(G.over && G.over.shown), castedOnce: G.castedOnce, tutorial: !prefs.tutDone, demo: G.demo,
     banner: G.banner ? G.banner.text : null, hint: G.hint ? G.hint.text : null, particles: PT.count, timeScale: G.slowT > 0 ? G.slowScale : 1,
-    sound: prefs.sound, queue: G.queue.length, towerMax: 100
+    sound: prefs.sound, queue: G.queue.length, queueBudget: G.queue.reduce((a, q) => a + (q.type === 'swarm' ? 2 : q.type === 'boss' ? 0 : 1), 0), hasBoss: G.queue.some(q => q.type === 'boss'), runeHint: G.runeHint ? G.runeHint.name : null, towerMax: 100
   };
 }
 function advance(sec) {
@@ -3326,11 +3359,12 @@ window.__game = {
   lockQuality(q) { Q.locked = true; Q.p = q == null ? 1 : q; if (Q.res !== 1) { Q.res = 1; resize(); } },
   setSound(on) { Snd.setEnabled(!!on); store.set('sound', prefs.sound); syncUi(); },
   newBlessing() { return G.offer.map(i => BLESSINGS[i].id); },
-  get layout() { return { w: L.cw, h: L.ch, H: L.H, scale: L.scale, ox: L.ox, oy: L.oy, panelTop: L.panelTop, crystal: { x: CX, y: CY } }; },
+  get layout() { return { w: L.cw, h: L.ch, H: L.H, scale: L.scale, ox: L.ox, oy: L.oy, panelTop: L.panelTop, crystal: { x: CX, y: CY }, hud: hudHit.map(h => ({ name: h.name, x: h.x, y: h.y, w: h.w, h: h.h })) }; },
   toScreen(x, y) { return { x: toScreenX(x), y: toScreenY(y) }; },
   resetFps() { FPS.sum = 0; FPS.cnt = 0; },
   setTimeScale(s) { debugScale = s; },
   holdWave(b) { G.holdWave = !!b; },
+  gotoWave(n) { if (G.screen !== 'play') return false; G.enemies.length = 0; G.shots.length = 0; G.fx.length = 0; beginWave(n); if (G.screen === 'newrune') closeNewRune(); return true; },
   version: 1
 };
 

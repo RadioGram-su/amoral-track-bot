@@ -171,6 +171,8 @@ const BOT = () => {
   s = await st(page);
   check(s.screen === 'play' && s.wave === 1, 'тап по меню запускает игру, волна 1');
   check(s.tutorial === true && s.towerHp === 100 && s.mana === 100, 'первый запуск: обучение активно, HP 100, мана 100');
+  check(s.queue === 4 && s.queueBudget === 4, 'волна 1: ровно 4 медленные искры (по ТЗ первые 30 секунд лёгкие)');
+  check(s.unlocked.length === 1 && s.unlocked[0] === 'fire', 'в волне 1 открыта только руна огня');
 
   // ждём первую искру — обучение: призрачная руна над ней
   await page.waitForFunction(() => window.__game.state.enemies.some(e => e.y > 90), null, { timeout: 30000 });
@@ -207,6 +209,17 @@ const BOT = () => {
   }
   await sleep(500);
 
+  // ---- тап по иконке руны в панели показывает анимацию жеста
+  {
+    const lay = await page.evaluate(() => window.__game.layout);
+    const ic = lay.hud[0];
+    const r = await page.evaluate(([x, y]) => window.__game.tap(x, y), [ic.x + 5, ic.y + 5]);
+    await sleep(150);
+    const q = await st(page);
+    check(lay.hud.length === 1 && lay.hud[0].w >= 44 && lay.hud[0].h >= 44 && q.runeHint === 'fire', 'панель рун: тап по иконке показывает анимацию жеста (иконка ≥ 44×44)');
+    await page.screenshot({ path: path.join(SHOTS, 'rune-hint.png') });
+  }
+
   // ---- бот: 30 секунд реального времени
   console.log('  бот играет 30 секунд реального времени…');
   await page.evaluate(() => window.__game.skipTutorial());
@@ -219,9 +232,10 @@ const BOT = () => {
     statesSeen.add(s.screen + '/' + s.phase);
     maxWave = Math.max(maxWave, s.wave);
     scoreSeries.push(s.score);
-    if (!shotsTaken && s.enemies.length >= 2 && s.score > 0 && Date.now() - tBot > 12000) { await page.screenshot({ path: path.join(SHOTS, 'gameplay-1.png') }); shotsTaken = 1; }
+    if (!shotsTaken && s.enemies.filter(e => e.y > 110 && e.y < 520).length >= 3 && s.score > 0 && Date.now() - tBot > 4000) { await page.screenshot({ path: path.join(SHOTS, 'gameplay-1.png') }); shotsTaken = 1; }
     await sleep(250);
   }
+  if (!shotsTaken) await page.screenshot({ path: path.join(SHOTS, 'gameplay-1.png') });
   s = await st(page);
   check(s.score > scoreStart, `очки растут за 30 с реального времени (${scoreStart} → ${s.score})`);
   check(s.screen !== 'gameover', 'за 30 с бот не потерял башню');
@@ -238,7 +252,6 @@ const BOT = () => {
     if (s.wave !== prevWave) { waveChanges++; prevWave = s.wave; }
     maxWave = Math.max(maxWave, s.wave);
     if (s.screen === 'gameover') break;
-    if (!screenshotted && s.enemies.length >= 4 && s.wave >= 3) { await sleep(80); await page.screenshot({ path: path.join(SHOTS, 'gameplay-2.png') }); screenshotted = true; }
   }
   s = await st(page);
   check(maxWave >= 4, `бот прошёл минимум 3 волны, дошёл до волны ${maxWave}`);
@@ -270,6 +283,25 @@ const BOT = () => {
     check(q.screen === 'play' && q.wave === 2 && q.unlocked.includes('lightning'), 'тап закрывает «Новую руну», волна 2 началась, молния открыта');
     check(p2.log.errors.length === 0, 'экраны благословений/новой руны без ошибок консоли');
     await p2.ctx.close();
+  }
+
+  // ---- формулы волн, подсказка реакции на волне 4
+  {
+    const p4 = await newPage(browser);
+    await p4.page.evaluate(() => { window.__game.start(); window.__game.skipTutorial(); });
+    for (const n of [2, 3, 4, 6, 7, 8, 9]) {
+      const q = await p4.page.evaluate(n => { window.__game.gotoWave(n); return window.__game.state; }, n);
+      check(q.wave === n && q.queueBudget === 4 + 2 * n && !q.hasBoss, `волна ${n}: бюджет врагов 4 + 2N = ${4 + 2 * n} (рой считается за 2), получено ${q.queueBudget}`);
+    }
+    for (const n of [5, 10]) {
+      const q = await p4.page.evaluate(n => { window.__game.gotoWave(n); return window.__game.state; }, n);
+      check(q.hasBoss, `волна ${n}: приходит босс (каждые 5 волн)`);
+    }
+    await p4.page.evaluate(() => { window.__game.gotoWave(4); window.__game.advance(3.3); });
+    const q4 = await st(p4.page);
+    check(q4.hint === 'Заморозь, а потом подожги!', 'волна 4: подсказка реакции «Заморозь, а потом подожги!»');
+    check(p4.log.errors.length === 0, 'проверка волн без ошибок консоли');
+    await p4.ctx.close();
   }
 
   // ---- пауза
@@ -309,6 +341,11 @@ const BOT = () => {
     await sleep(300);
     a = await st(p3.page);
     check(a.screen === 'play', 'тап по затемнению продолжает игру');
+    await p3.page.evaluate(() => window.__game.pause());
+    await p3.page.click('#pbMenu');
+    await sleep(200);
+    a = await st(p3.page);
+    check(a.screen === 'menu' && a.demo, 'пауза → «В меню» возвращает в меню с демо-фоном');
     check(p3.log.errors.length === 0, 'пауза без ошибок консоли');
     await p3.ctx.close();
   }
@@ -425,6 +462,26 @@ const BOT = () => {
     await pg.screenshot({ path: path.join(SHOTS, 'boss.png') });
     await pg.evaluate(() => window.__game.setTimeScale(1));
 
+    // Витрина: вихрь + молния по рою + заморозка и паровой взрыв одновременно
+    await sceneReset(pg);
+    await pg.evaluate(() => {
+      const g = window.__game;
+      for (let i = 0; i < 5; i++) g.spawn('spark', 70 + (i % 3) * 30, 330 + Math.floor(i / 3) * 40, { hold: true });
+      g.spawn('golem', 120, 400, { hold: true });
+      for (let i = 0; i < 6; i++) g.spawn('swarm', 300 + (i % 3) * 18, 250 + Math.floor(i / 2) * 14, { hold: true });
+      for (let i = 0; i < 4; i++) g.spawn('spark', 260 + (i % 2) * 40, 440 + Math.floor(i / 2) * 30, { hold: true });
+      g.castRune('vortex', 95, 345, 100); g.advance(0.5);
+      g.castRune('ice', 290, 450, 220); g.advance(0.2);
+      g.castRune('fire', 290, 450); g.advance(0.18);
+      g.castRune('lightning', 305, 262); g.advance(0.3);
+    });
+    s = await st(pg);
+    check(s.reactions.steam === 1 && s.vortices.length === 1, 'витрина: вихрь и паровой взрыв одновременно');
+    await pg.evaluate(() => window.__game.setTimeScale(0.00001));
+    await sleep(250);
+    await pg.screenshot({ path: path.join(SHOTS, 'gameplay-2.png') });
+    await pg.evaluate(() => window.__game.setTimeScale(1));
+
     // Ткач стреляет, снаряд можно сбить
     await sceneReset(pg);
     await pg.evaluate(() => { const g = window.__game; g.spawn('weaver', 200, 270, { hold: false }); g.advance(0.2); });
@@ -519,6 +576,11 @@ const BOT = () => {
     check(q.screen === 'play', 'ландшафт: игра запускается и идёт');
     const lay = await L2.page.evaluate(() => window.__game.layout);
     check(lay.scale > 0 && lay.panelTop < 390 && lay.H >= 520, 'ландшафт: раскладка корректна (мир вписан над панелью)');
+    await L2.page.setViewportSize({ width: 390, height: 844 });
+    await sleep(600);
+    const lay2 = await L2.page.evaluate(() => window.__game.layout);
+    const q2 = await st(L2.page);
+    check(lay2.h === 844 && lay2.scale > 0.9 && q2.screen === 'play', 'поворот ландшафт → портрет на лету: раскладка пересчитана, игра продолжается');
     check(L2.log.errors.length === 0, 'ландшафт: без ошибок консоли');
     await L2.ctx.close();
   }

@@ -1,0 +1,21 @@
+{
+  "name": "petri-sonnet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Петри (Sonnet) — мобильная стратегия про колонии под микроскопом",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "sim": "node test/sim.mjs",
+    "test": "node test/smoke.cjs"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "5.3.0",
+    "@fontsource/ibm-plex-sans": "5.3.0",
+    "pixi.js": "8.23.0",
+    "simplex-noise": "4.0.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

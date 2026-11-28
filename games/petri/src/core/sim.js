@@ -401,6 +401,7 @@ export class Sim {
       let fx = ux, fy = uy;
       // стая
       let ax = 0, ay = 0, cx = 0, cy = 0, sx = 0, sy = 0, n = 0;
+      let ed2 = boidR2, ex = 0, ey = 0;
       let gx = (x / GRID) | 0, gy = (y / GRID) | 0;
       const x0 = gx > 0 ? gx - 1 : 0, x1 = gx < gw - 1 ? gx + 1 : gw - 1;
       const y0 = gy > 0 ? gy - 1 : 0, y1 = gy < gh - 1 ? gy + 1 : gh - 1;
@@ -408,10 +409,15 @@ export class Sim {
       for (let yy = y0; yy <= y1; yy++) {
         for (let xx = x0; xx <= x1; xx++) {
           for (let j = ghead[yy * gw + xx]; j >= 0; j = gnext[j]) {
-            if (j === i || ms[j] !== s) continue;
+            if (j === i) continue;
             const ox = mx[j] - x, oy = my[j] - y;
             const o2 = ox * ox + oy * oy;
             if (o2 > boidR2) continue;
+            if (ms[j] !== s) {
+              // встречная чужая стайка: микробы бросаются на ближайшего врага
+              if (o2 < ed2 && malive[j]) { ed2 = o2; ex = ox; ey = oy; }
+              continue;
+            }
             if (o2 < sepR2 && o2 > 1e-6) { sx -= ox / o2; sy -= oy / o2; }
             if (mt[j] === tgt) { ax += mvx[j]; ay += mvy[j]; cx += ox; cy += oy; n++; }
           }
@@ -421,9 +427,10 @@ export class Sim {
         const al = Math.sqrt(ax * ax + ay * ay) || 1;
         fx += (ax / al) * 0.35; fy += (ay / al) * 0.35;
         const cl = Math.sqrt(cx * cx + cy * cy);
-        if (cl > 1e-3) { fx += (cx / cl) * 0.22; fy += (cy / cl) * 0.22; }
+        if (cl > 1e-3) { fx += (cx / cl) * 0.12; fy += (cy / cl) * 0.12; }
       }
       fx += sx * 4.2; fy += sy * 4.2;
+      if (ed2 < boidR2) { const el = Math.sqrt(ed2) || 1; fx += (ex / el) * B.chase; fy += (ey / el) * B.chase; }
       // обтекание клеток
       const src = this.msrc[i];
       for (let k = 0; k < nc; k++) {
@@ -450,7 +457,7 @@ export class Sim {
         fy += ny * push * 1.5 + ty * push * 1.25;
       }
       // броуновское дрожание
-      fx += (rng() - 0.5) * 0.7; fy += (rng() - 0.5) * 0.7;
+      fx += (rng() - 0.5) * 0.9; fy += (rng() - 0.5) * 0.9;
       const fl = Math.sqrt(fx * fx + fy * fy) || 1;
       let sp = B.speed * this.mspd[i];
       if (anyVisc) {

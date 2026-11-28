@@ -1,0 +1,48 @@
+name: Петри (Haiku) APK
+
+on:
+  push:
+    paths:
+      - 'games/petri/**'
+      - '.github/workflows/petri-haiku-apk.yml'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Опубликовать GitHub Release с APK (прямая ссылка для телефона)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: games/petri/android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Build APK
+        run: gradle --no-daemon assembleRelease
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk ../petri-haiku.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: petri-haiku-apk
+          path: games/petri/petri-haiku.apk
+      - name: Release
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: petri-haiku-v1.0-${{ github.run_number }}
+          name: Петри (Haiku) №${{ github.run_number }}
+          files: games/petri/petri-haiku.apk
+          prerelease: true

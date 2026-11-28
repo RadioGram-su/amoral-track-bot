@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Фон «предметного стекла»: тёплый лабораторный тон -->
+    <color name="bg">#F1EBE0</color>
+    <!-- Тушь: текст и линии интерфейса -->
+    <color name="ink">#23201C</color>
+    <!-- Вторичная тушь: подписи -->
+    <color name="ink_soft">#6F6A60</color>
+    <!-- Краситель игрока: метиленовый синий -->
+    <color name="dye_player">#2D5F9E</color>
+</resources>

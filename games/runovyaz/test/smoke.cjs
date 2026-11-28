@@ -190,7 +190,10 @@ async function main() {
   await page.mouse.move(A[0], A[1]);
   await page.mouse.down();
   for (let i = 1; i <= 12; i++) await page.mouse.move(A[0] + (B[0] - A[0]) * i / 12, A[1] + (B[1] - A[1]) * i / 12);
-  for (let i = 1; i <= 12; i++) await page.mouse.move(B[0] + (C[0] - B[0]) * i / 12, B[1] + (C[1] - B[1]) * i / 12);
+  for (let i = 1; i <= 12; i++) {
+    await page.mouse.move(B[0] + (C[0] - B[0]) * i / 12, B[1] + (C[1] - B[1]) * i / 12);
+    if (i === 8) await page.screenshot({ path: path.join(SHOTS, 'stroke.png') });
+  }
   await page.mouse.up();
   await sleep(60);
   s = await state(page);
@@ -210,21 +213,31 @@ async function main() {
   const t0 = (await state(page)).time;
   const score0 = (await state(page)).score;
   const screensSeen = new Set();
-  let shotBless = false, shotIntro = false, shot1 = false;
+  let shotBless = false, shotIntro = false, shot1 = false, idle1 = 0, staged1 = false;
   while (true) {
     s = await state(page);
     screensSeen.add(s.screen);
     if (s.screen === 'blessing' && !shotBless) { await sleep(500); await page.screenshot({ path: path.join(SHOTS, 'blessing.png') }); shotBless = true; }
     if (s.screen === 'runeIntro' && !shotIntro) { await sleep(900); await page.screenshot({ path: path.join(SHOTS, 'rune-intro.png') }); shotIntro = true; await page.touchscreen.tap(195, 600); await sleep(150); continue; }
-    if (!shot1 && s.screen === 'play' && s.time - t0 > 14 && s.enemies.filter(e => e.y > 60 && e.y < s.world.h * 0.65).length >= 1) {
-      const e = s.enemies.filter(q => q.y > 60 && q.y < s.world.h * 0.65).sort((a, b) => b.y - a.y)[0];
-      await page.evaluate(([x, y]) => { window.__game.debug.setMana(100); window.__game.castRune('fire', x, y + 18, 100); }, [e.x, e.y]);
-      await sleep(560);
+    const vis1 = s.enemies.filter(q => q.y > s.world.h * 0.18 && q.y < s.world.h * 0.6 && q.x > 30 && q.x < 370);
+    if (!shot1 && s.screen === 'play' && s.wave >= 2 && s.unlocked.includes('lightning') && vis1.length >= 3) {
+      // кадр в пике: огненный шар + молния одновременно
+      vis1.sort((a, b) => b.y - a.y);
+      const A = vis1[0], B = vis1[vis1.length - 1];
+      await page.evaluate(([x, y]) => { const g = window.__game; g.debug.setMana(100); g.castRune('fire', x, y + 20, 100); }, [A.x, A.y]);
+      await sleep(110);
+      await page.evaluate(([x, y]) => { const g = window.__game; g.debug.setMana(100); g.castRune('lightning', x, y, 100); }, [B.x, B.y]);
+      await sleep(400);
       await page.screenshot({ path: path.join(SHOTS, 'gameplay-1.png') });
       shot1 = true;
     }
-    await botTick(page);
-    if (s.time - t0 >= 32 && s.wave >= 2) break;
+    // перед кадром бот не колдует, пока враги не наберутся в кадре (через 12 с — подкидываем рой)
+    const wantShot1 = !shot1 && s.screen === 'play' && s.wave >= 2 && s.unlocked.includes('lightning');
+    if (wantShot1) {
+      if (!idle1) idle1 = Date.now();
+      if (Date.now() - idle1 > 12000 && !staged1) { staged1 = true; await page.evaluate(() => { const g = window.__game; g.debug.spawn('swarm', 120, g.state.world.h * 0.3); g.debug.spawn('spark', 290, g.state.world.h * 0.34, {}); }); }
+    } else await botTick(page);
+    if (s.time - t0 >= 32 && s.wave >= 2 && (shot1 || s.time - t0 > 90)) break;
     if (s.time - t0 > 120) break;
     await sleep(160);
   }
@@ -236,7 +249,7 @@ async function main() {
   check(s.score > score0, `очки растут (${score0} → ${s.score})`);
 
   await page.evaluate(() => window.__game.debug.speed(3));
-  let shot2 = false;
+  let shot2 = false, idle2 = 0, staged2 = false;
   const tw = Date.now();
   let waveMax = s.wave;
   while (Date.now() - tw < 150000) {
@@ -246,22 +259,27 @@ async function main() {
     if (s.screen === 'runeIntro') { if (!shotIntro) { await page.screenshot({ path: path.join(SHOTS, 'rune-intro.png') }); shotIntro = true; } await page.evaluate(() => window.__game.closeIntro()); continue; }
     if (s.screen === 'blessing' && !shotBless) { await sleep(400); await page.screenshot({ path: path.join(SHOTS, 'blessing.png') }); shotBless = true; }
     if (!shot2 && s.screen === 'play' && s.wave >= 4 && s.unlocked.includes('vortex')) {
-      const vis = s.enemies.filter(q => q.y > 90 && q.y < s.world.h * 0.6 && q.x > 40 && q.x < 360);
-      if (vis.length >= 3) {
+      const vis = s.enemies.filter(q => q.y > s.world.h * 0.22 && q.y < s.world.h * 0.55 && q.x > 50 && q.x < 350 && q.type !== 'boss');
+      const cl = vis.map(a => [a, vis.filter(b => Math.hypot(a.x - b.x, a.y - b.y) < 90).length]).sort((a, b) => b[1] - a[1])[0];
+      if (cl && cl[1] >= 3) {
         await page.evaluate(() => window.__game.debug.speed(1));
-        const c = vis.sort((a, b) => b.y - a.y)[0];
-        await page.evaluate(([x, y]) => { const g = window.__game; g.debug.setMana(100); g.castRune('ice', x, y, 220); }, [c.x, c.y]);
-        await sleep(650);
-        await page.evaluate(([x, y]) => { const g = window.__game; g.debug.setMana(100); g.castRune('vortex', x, y - 10, 210); }, [c.x, c.y]);
+        const c = cl[0];
+        await page.evaluate(([x, y]) => { const g = window.__game; g.debug.setMana(100); g.castRune('ice', x, y, 230); }, [c.x, c.y]);
+        await sleep(600);
+        await page.evaluate(([x, y]) => { const g = window.__game; g.debug.setMana(100); g.castRune('vortex', x, y - 6, 200); }, [c.x, c.y]);
+        await sleep(470);
+        await page.evaluate(([x, y]) => { const g = window.__game; g.debug.setMana(100); g.castRune('fire', x, y, 100); g.debug.setMana(100); g.castRune('lightning', x + 10, y - 10, 100); }, [c.x, c.y]);
         await sleep(520);
-        await page.evaluate(([x, y]) => { const g = window.__game; g.debug.setMana(100); g.castRune('lightning', x, y - 10, 100); }, [c.x, c.y]);
-        await sleep(420);
         await page.screenshot({ path: path.join(SHOTS, 'gameplay-2.png') });
         shot2 = true;
         await page.evaluate(() => window.__game.debug.speed(3));
       }
     }
-    await botTick(page);
+    const wantShot2 = !shot2 && s.screen === 'play' && s.wave >= 4 && s.unlocked.includes('vortex');
+    if (wantShot2) {
+      if (!idle2) { idle2 = Date.now(); await page.evaluate(() => window.__game.debug.speed(1)); }
+      if (Date.now() - idle2 > 12000 && !staged2) { staged2 = true; await page.evaluate(() => { const g = window.__game; g.debug.spawn('swarm', 200, g.state.world.h * 0.34); g.debug.spawn('golem', 160, g.state.world.h * 0.3, {}); }); }
+    } else await botTick(page);
     if (waveMax >= 5 && shot2) break;
     if (s.screen === 'dying' || s.screen === 'gameover') break;
     await sleep(110);

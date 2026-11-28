@@ -298,7 +298,11 @@ export class CellView {
     const level = S.level;
     const frozen = this.toxin;
     const speed = 1 - 0.92 * frozen;
-    const nTarget = level === 1 ? 9 : level === 2 ? 14 : 20;
+    const low = S.low;
+    this.tick = (this.tick || 0) + 1;
+    if (low && (this.tick & 1)) return;          // в облегчённом режиме внутренности — через кадр
+    if (low) dt *= 2;
+    const nTarget = (level === 1 ? 9 : level === 2 ? 14 : 20) >> (low ? 1 : 0);
     const nCols = mixHex(owner2hex(S.owner), PAL.ink, 0.35);
     const nTint = hexNum(nCols);
     // ядро

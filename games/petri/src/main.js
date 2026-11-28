@@ -51,6 +51,7 @@ class Game {
       this.renderer = await new Canvas2DRenderer().init(c2, w, h, dpr);
     }
     this.ui = new Ui(this);
+    this.renderer.reduced = REDUCED;
     this._hookEvents();
     this._bindInput();
     this.ui._sndSync();
@@ -134,10 +135,10 @@ class Game {
     const cfg = levelConfig(n, 'human');
     const L = LEVELS[n - 1];
     this.cfg = cfg;
-    this.info = { mode: 'campaign', level: n, title: `Препарат ${n} · ${L.name}`, hasNext: n < 15 };
+    this.info = { mode: 'campaign', level: n, title: `Препарат ${n} · ${L.name}`, short: `Препарат ${n}`, hasNext: n < 15 };
     this._begin(cfg);
     this.tut = n <= 3 ? new Tutorial(n) : null;
-    if (n >= 6 && this.sim.fog) this.ui.toast('Туман: вне фокуса — расфокус');
+    this.ui.toast(L.name);
   }
 
   startQuick(o = {}) {
@@ -150,7 +151,7 @@ class Game {
     for (let i = 0; i < nE; i++) strains.push({ kind: 'ai', character: CHARACTER_ORDER[(rnd.int(3) + i) % 3], difficulty: q.difficulty || 'medium', abilities: ALL_AB });
     const cfg = { seed, size: q.size || 'm', unlockedTypes: ALL_TYPES, startCount: nE > 1 ? 2 : 1, fog: !!q.fog, strains, startGarrison: 20 };
     this.cfg = cfg;
-    this.info = { mode: 'quick', title: `Быстрый бой · сид ${seedStr || seed}`, seed: seedStr || seed, difficulty: q.difficulty || 'medium', hasNext: false };
+    this.info = { mode: 'quick', title: `Быстрый бой · сид ${seedStr || seed}`, short: `Сид ${seedStr || seed}`, seed: seedStr || seed, difficulty: q.difficulty || 'medium', hasNext: false };
     this._begin(cfg);
     this.tut = null;
   }

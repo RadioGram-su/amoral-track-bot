@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- кромка чашки: тонкое кольцо -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#23201C"
+        android:strokeWidth="1.6"
+        android:pathData="M54,54m-28,0a28,28 0,1 1,56 0a28,28 0,1 1,-56 0" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFAF0"
+        android:strokeWidth="1.2"
+        android:pathData="M54,54m-25.6,0a25.6,25.6 0,1 1,51.2 0a25.6,25.6 0,1 1,-51.2 0" />
+    <!-- колония: метиленовый синий -->
+    <path
+        android:fillColor="#592D5F9E"
+        android:pathData="M45,57m-12,0a12,12 0,1 1,24 0a12,12 0,1 1,-24 0" />
+    <path
+        android:fillColor="#B82D5F9E"
+        android:strokeColor="#23201C"
+        android:strokeWidth="1"
+        android:pathData="M45,57m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0" />
+    <path
+        android:fillColor="#23201C"
+        android:pathData="M45,57m-2.6,0a2.6,2.6 0,1 1,5.2 0a2.6,2.6 0,1 1,-5.2 0" />
+    <!-- колония: эозин -->
+    <path
+        android:fillColor="#59CC4A76"
+        android:pathData="M65,45m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0" />
+    <path
+        android:fillColor="#B8CC4A76"
+        android:strokeColor="#23201C"
+        android:strokeWidth="1"
+        android:pathData="M65,45m-5.6,0a5.6,5.6 0,1 1,11.2 0a5.6,5.6 0,1 1,-11.2 0" />
+    <path
+        android:fillColor="#23201C"
+        android:pathData="M65,45m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
+    <!-- малахитовая клетка -->
+    <path
+        android:fillColor="#B82E8A68"
+        android:strokeColor="#23201C"
+        android:strokeWidth="1"
+        android:pathData="M64,68m-4.6,0a4.6,4.6 0,1 1,9.2 0a4.6,4.6 0,1 1,-9.2 0" />
+    <!-- микроб со жгутиком -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#23201C"
+        android:strokeWidth="0.9"
+        android:strokeLineCap="round"
+        android:pathData="M50,40c-2,-3 -4,-1 -6,-4" />
+    <path
+        android:fillColor="#B82D5F9E"
+        android:strokeColor="#23201C"
+        android:strokeWidth="0.8"
+        android:pathData="M53,41m-3,0a3,1.6 -30,1 1,6 0a3,1.6 -30,1 1,-6 0" />
+</vector>

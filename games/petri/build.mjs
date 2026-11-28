@@ -48,6 +48,20 @@ const html = `<!doctype html>
 </body>
 </html>
 `;
+// Копия для публикации как Artifact: платформа сама оборачивает страницу в <html>/<head>/<body>
+const artArg = process.argv.find((a) => a.startsWith('--artifact='));
+if (artArg) {
+  const out = artArg.slice('--artifact='.length);
+  const art = `<title>Петри (Sonnet)</title>
+<style>${fontCss}${css}</style>
+<canvas id="stage"></canvas>
+<div id="ui"></div>
+<script>document.body.classList.add('menu');</script>
+<script>${js}</script>
+`;
+  fs.writeFileSync(out, art);
+  console.log(`artifact: ${out} (${(art.length / 1024).toFixed(0)} КБ)`);
+}
 fs.mkdirSync(r('web'), { recursive: true });
 fs.writeFileSync(r('web/index.html'), html);
 console.log(`web/index.html: ${(html.length / 1024).toFixed(0)} КБ (js ${(js.length / 1024).toFixed(0)} КБ)`);

@@ -76,7 +76,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #s-hud .ic { width: 48px; height: 48px; display: grid; place-items: center; }
 #s-hud .ic svg { width: 22px; height: 22px; stroke: var(--ink); fill: none; stroke-width: 1.3; stroke-linecap: round; }
 #s-hud .mid { text-align: center; line-height: 1.15; }
-#s-hud .mid .cap { display: block; font-size: 14px; }
+#s-hud .mid .cap { display: block; font-size: 14px; white-space: nowrap; }
 #s-hud .mid .tm { font: 400 18px var(--mono); letter-spacing: .06em; }
 #s-hud .spd { font: 400 16px var(--mono); letter-spacing: .06em; min-width: 48px; height: 48px; }
 #s-hud .right { display: flex; align-items: center; }
@@ -101,7 +101,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .ab.armed { background: rgba(35, 32, 28, .08); border-color: var(--ink); }
 .ab.hl { animation: hl 1.4s var(--ease) infinite; }
 .ab:active { background: rgba(35, 32, 28, .06); }
-.hint { position: absolute; left: 50%; top: calc(58px + var(--sat)); transform: translate(-50%, -4px); width: min(88vw, 330px); text-align: center; font: 300 16px/1.35 var(--sans); color: var(--ink); opacity: 0; transition: opacity .6s var(--ease), transform .6s var(--ease); padding: 7px 14px; background: linear-gradient(to bottom, rgba(243, 238, 229, .88), rgba(243, 238, 229, .6)); border-radius: 2px; }
+.hint { position: absolute; left: 50%; top: calc(60px + var(--sat)); transform: translate(-50%, -4px); width: min(86vw, 310px); text-align: center; font: 300 16px/1.35 var(--sans); color: var(--ink); opacity: 0; transition: opacity .6s var(--ease), transform .6s var(--ease); padding: 6px 12px; text-shadow: 0 0 6px var(--paper), 0 0 12px var(--paper), 0 0 2px var(--paper), 0 0 18px var(--paper); }
 .hint.on { opacity: 1; transform: translate(-50%, 0); }
 .toast { position: absolute; left: 50%; bottom: calc(150px + var(--sab)); transform: translate(-50%, 6px); font: 400 14px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink); opacity: 0; transition: opacity .5s var(--ease), transform .5s var(--ease); background: rgba(243, 238, 229, .86); padding: 6px 12px; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }

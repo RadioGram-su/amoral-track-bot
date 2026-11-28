@@ -1,5 +1,6 @@
 // Рендер Pixi: сцена «препарата под микроскопом». Состояние симуляции читается только на чтение.
-import { Application, Container, Sprite, Texture, Rectangle, Graphics, ImageSource, CanvasSource } from 'pixi.js';
+import 'pixi.js/unsafe-eval';   // без new Function: работает и под строгим CSP (Artifact, WebView)
+import { Application, Container, Sprite, Texture, Rectangle, Graphics, CanvasSource } from 'pixi.js';
 import { WORLD_W, WORLD_H, DT, CAP, TYPES } from '../core/balance.js';
 import { EV } from '../core/sim.js';
 import {
@@ -40,7 +41,7 @@ export class PixiRenderer {
     this.canvas = canvas;
     this.app = new Application();
     await this.app.init({
-      canvas, width: w, height: h, resolution: dpr, autoDensity: true, antialias: true,
+      canvas, width: w, height: h, resolution: dpr, autoDensity: true, antialias: false,
       backgroundColor: 0xf1ebe0, preference: 'webgl', powerPreference: 'high-performance',
       autoStart: false, sharedTicker: false,
     });
@@ -53,6 +54,10 @@ export class PixiRenderer {
     this._buildTextures();
     this._buildScene();
     this.resize(w, h, dpr);
+    // пробный кадр: если шейдеры/GL не заработали — бросаем исключение, main включит Canvas 2D
+    this.app.render();
+    const gl = this.app.renderer.gl;
+    if (gl && gl.getError && gl.isContextLost && gl.isContextLost()) throw new Error('context lost');
     return this;
   }
 
@@ -227,8 +232,10 @@ export class PixiRenderer {
     this.labelLayer.removeChildren();
     for (const p of this.puffs) p.s.destroy();
     for (const p of this.ripples) p.s.destroy();
-    for (const f of this.fxList) f.s.destroy?.();
+    for (const f of this.fxList) { f.s?.destroy(); f.pale?.destroy(); f.rim?.destroy(); }
+    for (const d of this.drops) d.s.destroy();
     this.puffs = []; this.ripples = []; this.fxList = []; this.drops = [];
+    this.visc = 0;
     const texs = { ...this.tex, microbeFrames: this.microbeFrames };
     sim.cells.forEach((c, i) => {
       const v = new CellView(i, texs, i + 1);
@@ -317,7 +324,7 @@ export class PixiRenderer {
     this.cellOwner[id] = newOwner;
     this._ripple(c.x, c.y, newOwner, c.r, c.r * 4.5, 1.8, 0.4);
     const mine = newOwner === this.humanStrain || oldOwner === this.humanStrain;
-    const k = mine ? 1.6 : 0.8;
+    const k = (mine ? 1.6 : 0.8) * (this.reduced ? 0.25 : 1);
     const ang = Math.atan2(c.y - WORLD_H / 2, c.x - WORLD_W / 2);
     this.shake.vx += Math.cos(ang) * k * 26; this.shake.vy += Math.sin(ang) * k * 26;
     this.onCapture && this.onCapture(id, newOwner, oldOwner, mine);
@@ -461,11 +468,16 @@ export class PixiRenderer {
         if (gap > 0) nb.push({ ang: Math.atan2(dy, dx), gap });
       }
       const focused = this.fogOn ? this.focusAt(c.x, c.y) > 0.5 : true;
-      v.update(dt, {
-        x: c.x, y: c.y, R: c.r, owner: c.owner, level: c.level, type: c.type, spec: c.spec,
-        garrison: c.garrison, cap: CAP[c.level], toxin: c.toxin, px, neighbors: nb,
-        microbeFrames: this.microbeFrames, microbeScale: this.cellMicroScale,
-      });
+      // выпуск микробов: мембрана ритмично выпячивается в сторону цели
+      if (c.orders.length && c.toxin <= 0) {
+        v.budT = (v.budT || 0) - dt;
+        if (v.budT <= 0) { v.budT = 0.1; const o = cells[c.orders[0].to]; v.impulseAt(Math.atan2(o.y - c.y, o.x - c.x), 26, 0.32); }
+      }
+      let S = v.S;
+      if (!S) S = v.S = { microbeFrames: this.microbeFrames, microbeScale: this.cellMicroScale };
+      S.x = c.x; S.y = c.y; S.R = c.r; S.owner = c.owner; S.level = c.level; S.type = c.type; S.spec = c.spec;
+      S.garrison = c.garrison; S.cap = CAP[c.level]; S.toxin = c.toxin; S.px = px; S.neighbors = nb; S.low = this.quality < 0.75;
+      v.update(dt, S);
       this._label(i, c, v, focused, dt, px);
     }
     this._symbiont(cells, t, px);
@@ -485,7 +497,7 @@ export class PixiRenderer {
     this._ui(ui, dt, t, px);
     // линза
     const u = this.lens.resources.lensUniforms.uniforms;
-    u.uTime = t; u.uBlur = 0.38 + 0.34 * Math.sin(t * 0.33);
+    u.uTime = t; u.uBlur = this.quality >= 0.75 ? 0.38 + 0.34 * Math.sin(t * 0.33) : 0;
     this.visc += ((sim.strains.some((st) => st.visc > 0 && st.id !== hs) || sim.strains.some((st) => st.visc > 0) ? 1 : 0) - this.visc) * Math.min(1, dt * 2);
     u.uVisc = this.visc * 1.1;
     this.viscTint.alpha = this.visc * 0.07;
@@ -703,6 +715,9 @@ export class PixiRenderer {
   // ——— нагрузка ———
   setQuality(q) {
     this.quality = q;
+    // облегчённая линза: без дыхания фокуса и аберрации
+    const u = this.lens.resources.lensUniforms.uniforms;
+    u.uQ = q >= 0.75 ? 1 : 0;
   }
 
   destroy() { try { this.app.destroy(false, { children: true }); } catch (e) { /* noop */ } }

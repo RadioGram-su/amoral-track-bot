@@ -189,7 +189,7 @@ function suiteCampaign() {
       cfg.seed = L.seed + r * 7919; // разные чашки: проходимость не зависит от одной карты
       const sim = runMatch(cfg);
       record(sim);
-      if (sim.over && sim.over.result === 'win') { wins++; tsum += sim.over.time; tn++; }
+      if (sim.over && !sim.over.timeout && sim.over.winner === 0) { wins++; tsum += sim.over.time; tn++; }
     }
     const wr = pct(wins, R);
     const lo = L.n <= 5 ? 85 : L.n <= 10 ? 50 : 25, hi = L.n <= 5 ? 100 : L.n <= 10 ? 85 : 60;

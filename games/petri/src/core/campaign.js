@@ -1,6 +1,7 @@
 // Кампания «15 препаратов»: уровни — данные.
 // ab — накопительный список способностей, types — открытые типы клеток, fog — туман с 6-го.
-const E = (character, difficulty = 'medium') => ({ character, difficulty });
+// o — рычаги настройки: garrison (стартовый гарнизон), growthMul (множитель роста)
+const E = (character, difficulty = 'medium', o = {}) => ({ character, difficulty, ...o });
 
 export const LEVELS = [
   { n: 1,  name: 'Первый мазок',        note: 'Одна спокойная культура',            seed: 101, size: 8,  start: 1, types: ['normal'],                                         ab: [],                                                   fog: false, par: 110, enemies: [E('passive', 'easy')] },
@@ -25,10 +26,11 @@ export function levelConfig(n, role = 'human', botCfg = {}) {
   const L = LEVELS[n - 1];
   const strains = [
     role === 'human'
-      ? { kind: 'human', abilities: L.ab }
-      : { kind: 'bot', character: botCfg.character || 'scavenger', difficulty: botCfg.difficulty || 'medium', abilities: L.ab },
+      ? { kind: 'human', abilities: L.ab, garrison: L.you?.garrison, growthMul: L.you?.growthMul }
+      : { kind: 'bot', character: botCfg.character || 'scavenger', difficulty: botCfg.difficulty || 'medium', abilities: L.ab, garrison: L.you?.garrison, growthMul: L.you?.growthMul },
     ...L.enemies.map((e) => ({
       kind: e.character === 'passive' ? 'passive' : 'ai', character: e.character, difficulty: e.difficulty, abilities: L.ab,
+      garrison: e.garrison, growthMul: e.growthMul,
     })),
   ];
   return {

@@ -180,7 +180,7 @@ export class Ui {
   // ——— HUD ———
   setupHud(sim, info) {
     this.hudCache = {};
-    $('#h-name').textContent = info.title;
+    $('#h-name').textContent = info.short || info.title;
     const s = sim.strains[sim.human];
     for (const id of ABILITY_ORDER) this.ablBtns[id].style.display = s.abilities.includes(id) ? '' : 'none';
     $('#abl').style.display = s.abilities.length ? '' : 'none';
@@ -259,13 +259,16 @@ export class Ui {
       svg += `<g data-i="${i}" class="zg"><path class="zone${it.ok ? '' : ' off'}" d="${d}"/><text class="l1" x="${tx.toFixed(1)}" y="${(ty - 2).toFixed(1)}" text-anchor="middle">${it.l1}</text><text class="l2" x="${tx.toFixed(1)}" y="${(ty + 14).toFixed(1)}" text-anchor="middle">${it.l2}</text></g>`;
     });
     const info = `${TYPES[cell.type].name} · ур. ${cell.level}${cell.spec ? ' · ' + ['', 'фагоцит', 'капсула', 'симбионт'][cell.spec] : ''}`;
-    const iy = sy + (Math.sin(toC) > 0 ? -(r1 + 16) : (r1 + 26));
-    svg += `<text class="info" x="0" y="${Math.sin(toC) > 0 ? -(r1 + 14) : (r1 + 26)}" text-anchor="middle">${info}</text></svg>`;
+    const iy = -Math.sin(toC) * (r1 + 20), ix = -Math.cos(toC) * 0;
+    // подпись — на стороне зон, чтобы не залезать под HUD
+    const ty0 = Math.sin(toC) * (r1 + 22) + (Math.sin(toC) > 0 ? 8 : -2), tx0 = Math.cos(toC) * (r1 + 22) * 0.4;
+    svg += `<text class="info" x="${tx0.toFixed(1)}" y="${ty0.toFixed(1)}" text-anchor="middle">${info}</text></svg>`;
     el.innerHTML = svg; el.style.display = 'block';
-    el.querySelector('.scrim').onclick = () => this.hideRadial();
+    this._radialT = performance.now();
+    el.querySelector('.scrim').onclick = () => { if (performance.now() - this._radialT > 380) this.hideRadial(); };
     el.querySelectorAll('.zg').forEach((gEl) => {
       const it = items[+gEl.dataset.i];
-      gEl.addEventListener('click', (ev) => { ev.stopPropagation(); if (it.id && it.ok) { this.hideRadial(); onPick(it.id); } else this.g.audio?.play('deny'); });
+      gEl.addEventListener('click', (ev) => { ev.stopPropagation(); if (performance.now() - this._radialT < 380) return; if (it.id && it.ok) { this.hideRadial(); onPick(it.id); } else this.g.audio?.play('deny'); });
     });
     this.radialCell = cell.id;
   }

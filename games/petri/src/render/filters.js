@@ -28,6 +28,7 @@ uniform float uAber;
 uniform float uVig;
 uniform float uBlur;
 uniform float uVisc;
+uniform float uQ;
 void main(){
   vec2 uv = vTextureCoord;
   vec2 c = uv - 0.5;
@@ -40,14 +41,17 @@ void main(){
   vec2 dir = c / max(length(c), 1e-4);
   vec2 off = dir * uAber * t * uInputSize.zw;
   vec4 g = texture(uTexture, uv);
-  float rr = texture(uTexture, uv + off).r;
-  float bb = texture(uTexture, uv - off).b;
-  vec3 col = vec3(rr, g.g, bb);
-  // «дыхание фокуса»: чуть расплывается и снова собирается
-  vec2 d = uInputSize.zw * uBlur;
-  vec3 bl = (texture(uTexture, uv + vec2(d.x, 0.0)).rgb + texture(uTexture, uv - vec2(d.x, 0.0)).rgb
-           + texture(uTexture, uv + vec2(0.0, d.y)).rgb + texture(uTexture, uv - vec2(0.0, d.y)).rgb) * 0.25;
-  col = mix(col, bl, clamp(uBlur * 0.55, 0.0, 0.5));
+  vec3 col = g.rgb;
+  if (uQ > 0.5) {
+    float rr = texture(uTexture, uv + off).r;
+    float bb = texture(uTexture, uv - off).b;
+    col = vec3(rr, g.g, bb);
+    // «дыхание фокуса»: чуть расплывается и снова собирается
+    vec2 d = uInputSize.zw * uBlur;
+    vec3 bl = (texture(uTexture, uv + vec2(d.x, 0.0)).rgb + texture(uTexture, uv - vec2(d.x, 0.0)).rgb
+             + texture(uTexture, uv + vec2(0.0, d.y)).rgb + texture(uTexture, uv - vec2(0.0, d.y)).rgb) * 0.25;
+    col = mix(col, bl, clamp(uBlur * 0.55, 0.0, 0.5));
+  }
   // мягкая виньетка окуляра — тёплая тень к краям
   float v = smoothstep(0.34, 1.05, r);
   col *= mix(vec3(1.0), vec3(0.80, 0.77, 0.70), v * uVig);
@@ -61,9 +65,10 @@ export function makeLensFilter() {
       lensUniforms: {
         uTime: { value: 0, type: 'f32' },
         uAber: { value: 1.6, type: 'f32' },
-        uVig: { value: 1, type: 'f32' },
+        uVig: { value: 0.8, type: 'f32' },
         uBlur: { value: 0.4, type: 'f32' },
         uVisc: { value: 0, type: 'f32' },
+        uQ: { value: 1, type: 'f32' },
       },
     },
   });

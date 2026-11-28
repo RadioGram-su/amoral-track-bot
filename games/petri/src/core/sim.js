@@ -64,7 +64,7 @@ export class Sim {
       nutAcc: 0,
       cd: { toxin: 0, antibiotic: 0, nutrient: 0, viscosity: 0 },
       visc: 0,
-      growthMul: (DIFFICULTY[s.difficulty || 'medium']?.growth || 1) * (s.kind === 'human' ? 1 : 1),
+      growthMul: (DIFFICULTY[s.difficulty || 'medium']?.growth || 1) * (s.growthMul || 1),
       cellCount: 0,
       startLost: 0,
       captures: 0, losses: 0,
@@ -73,6 +73,10 @@ export class Sim {
       eliminatedAt: -1,
     }));
     this.human = this.strains.findIndex((s) => s.kind === 'human');
+    // индивидуальный стартовый гарнизон штамма (рычаг настройки кампании)
+    for (const c of this.cells) {
+      if (c.startOwner >= 0 && cfg.strains[c.startOwner].garrison != null) c.garrison = cfg.strains[c.startOwner].garrison;
+    }
 
     // микробы (SoA)
     this.mc = 0;

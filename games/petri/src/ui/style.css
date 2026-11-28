@@ -64,7 +64,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .field:last-of-type { border-bottom: 1px solid var(--hair); }
 .field label { font: 400 14px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
 .seg { display: inline-flex; gap: 14px; }
-.seg button { min-height: 44px; min-width: 32px; font: 400 16px var(--mono); color: var(--ink2); position: relative; transition: color .3s var(--ease); }
+.seg button { min-height: 44px; min-width: 44px; font: 400 16px var(--mono); color: var(--ink2); position: relative; transition: color .3s var(--ease); }
 .seg button.on { color: var(--ink); }
 .seg button.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: 8px; height: 1px; background: var(--ink); }
 .field input { width: 9.5em; min-height: 44px; border: 0; border-bottom: 1px solid var(--line); background: transparent; font: 400 17px var(--mono); color: var(--ink); text-align: right; outline: none; border-radius: 0; user-select: text; -webkit-user-select: text; }
@@ -94,7 +94,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .nut i b { position: absolute; left: 0; top: 0; height: 2px; width: 100%; background: var(--ink); transform-origin: left; transition: transform .8s var(--ease); }
 .abl { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; height: 50px; }
 .ab { position: relative; border: 1px solid var(--line); height: 48px; text-align: left; padding: 6px 6px 0; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; transition: border-color .3s var(--ease), background .3s var(--ease), opacity .3s var(--ease); }
-.ab .nm { font: 300 14px/1 var(--sans); letter-spacing: -.01em; white-space: nowrap; }
+.ab .nm { font: 300 14px/1 var(--sans); letter-spacing: -.02em; white-space: nowrap; }
+@media (max-width: 380px) { .ab .nm { font-size: 13px; letter-spacing: -.03em; } .ab { padding: 6px 4px 0; } }
 .ab .cs { font: 400 14px/1 var(--mono); color: var(--ink2); padding-bottom: 5px; }
 .ab .cd { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--ink); transform-origin: left; }
 .ab.na { opacity: .45; }
@@ -103,7 +104,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .ab:active { background: rgba(35, 32, 28, .06); }
 .hint { position: absolute; left: 50%; top: calc(60px + var(--sat)); transform: translate(-50%, -4px); width: min(86vw, 310px); text-align: center; font: 300 16px/1.35 var(--sans); color: var(--ink); opacity: 0; transition: opacity .6s var(--ease), transform .6s var(--ease); padding: 6px 12px; text-shadow: 0 0 6px var(--paper), 0 0 12px var(--paper), 0 0 2px var(--paper), 0 0 18px var(--paper); }
 .hint.on { opacity: 1; transform: translate(-50%, 0); }
-.toast { position: absolute; left: 50%; bottom: calc(150px + var(--sab)); transform: translate(-50%, 6px); font: 400 14px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink); opacity: 0; transition: opacity .5s var(--ease), transform .5s var(--ease); background: rgba(243, 238, 229, .86); padding: 6px 12px; }
+.toast { position: absolute; left: 50%; width: max-content; max-width: 86vw; text-align: center; bottom: calc(150px + var(--sab)); transform: translate(-50%, 6px); font: 400 14px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink); opacity: 0; transition: opacity .5s var(--ease), transform .5s var(--ease); background: rgba(243, 238, 229, .86); padding: 6px 12px; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 .scale { position: absolute; right: calc(16px + var(--sar)); bottom: calc(112px + var(--sab)); text-align: right; font: 400 14px var(--mono); color: var(--ink2); letter-spacing: .06em; opacity: .85; }
 .scale .bar { height: 7px; border: 1px solid var(--ink2); border-top: 0; margin: 3px 0 2px auto; }

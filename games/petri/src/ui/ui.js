@@ -6,6 +6,7 @@ import { buildGraphSVG, STRAIN_NAMES } from './journal.js';
 import { PAL } from '../render/textures.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const STAR = '<svg class="star %c" viewBox="0 0 14 14"><path d="M7 1.2l1.7 3.9 4.2.4-3.2 2.8 1 4.1L7 10.1 3.3 12.4l1-4.1L1.1 5.5l4.2-.4z"/></svg>';
 const stars = (n, of = 3) => Array.from({ length: of }, (_, i) => STAR.replace('%c', i < n ? 'f' : '')).join('');
@@ -243,7 +244,7 @@ export class Ui {
     // центр направления — к центру экрана
     const toC = Math.atan2(H / 2 - sy, W / 2 - sx);
     const n = items.length;
-    const span = n === 1 ? 150 : 104, gap = 4;
+    const span = n === 1 ? 150 : 66, gap = 4;
     const total = n * span + (n - 1) * gap;
     const start = (toC * 180) / Math.PI - total / 2;
     const size = (r1 + 70) * 2;
@@ -255,7 +256,8 @@ export class Ui {
       const large = span > 180 ? 1 : 0;
       const d = `M${p(r0, a0)} A${r0} ${r0} 0 ${large} 1 ${p(r0, a1)} L${p(r1, a1)} A${r1} ${r1} 0 ${large} 0 ${p(r1, a0)}Z`;
       const am = (a0 + a1) / 2, rm = (r0 + r1) / 2;
-      const tx = Math.cos(am) * rm, ty = Math.sin(am) * rm;
+      let tx = Math.cos(am) * rm, ty = Math.sin(am) * rm;
+      tx = Math.max(38, Math.min(W - 38, sx + tx)) - sx; ty = Math.max(30, Math.min(H - 30, sy + ty)) - sy;
       svg += `<g data-i="${i}" class="zg"><path class="zone${it.ok ? '' : ' off'}" d="${d}"/><text class="l1" x="${tx.toFixed(1)}" y="${(ty - 2).toFixed(1)}" text-anchor="middle">${it.l1}</text><text class="l2" x="${tx.toFixed(1)}" y="${(ty + 14).toFixed(1)}" text-anchor="middle">${it.l2}</text></g>`;
     });
     const info = `${TYPES[cell.type].name} · ур. ${cell.level}${cell.spec ? ' · ' + ['', 'фагоцит', 'капсула', 'симбионт'][cell.spec] : ''}`;
@@ -287,13 +289,13 @@ export class Ui {
     const legend = strains.map((s) => `<span><i style="border-color:${PAL.strain[s.id]}"></i>${STRAIN_NAMES[s.id]}${s.id === hs ? ' (ты)' : ''}</span>`).join('');
     const caps = sim.hist.caps.length;
     jr.innerHTML = `
-      <div class="hd"><span class="cap">Журнал наблюдений</span><span class="cap">${info.mode === 'campaign' ? '№ ' + String(info.level).padStart(2, '0') : 'сид ' + (info.seed ?? '')}</span></div>
-      <h3>${win ? 'Культура зафиксирована' : 'Колония утрачена'}</h3>
-      <div class="win">${info.title}. Победитель — штамм «${winnerName}».</div>
+      <div class="hd"><span class="cap">Журнал наблюдений</span><span class="cap">${info.mode === 'campaign' ? '№ ' + String(info.level).padStart(2, '0') : 'сид ' + esc(info.seed ?? '')}</span></div>
+      <h3>${win ? 'Культура зафиксирована' : (o.timeout ? 'Время наблюдения вышло' : 'Колония утрачена')}</h3>
+      <div class="win">${esc(info.title)}. Победитель — штамм «${winnerName}».</div>
       <dl class="kv"><dt>Время</dt><dd>${fmt(o.time)}</dd><dt>Захватов</dt><dd>${caps}</dd>
         ${info.mode === 'campaign' ? `<dt>Оценка</dt><dd class="stars">${stars(info.stars)}</dd>` : `<dt>Сложность</dt><dd>${DIFFICULTY[info.difficulty]?.name || ''}</dd>`}</dl>
       <figure>${graph}<figcaption>Рис. 1. Рост популяций штаммов во времени; кольца на оси — захваты клеток.</figcaption><div class="leg">${legend}</div></figure>
-      ${info.hint ? `<p class="win" style="margin:6px 0 0">${info.hint}</p>` : ''}
+      ${info.hint ? `<p class="win" style="margin:6px 0 0">${esc(info.hint)}</p>` : ''}
       <div class="acts">${win && info.hasNext ? '<button class="tbtn hit" data-act="next">Дальше →</button>' : '<button class="tbtn hit" data-act="restart">Заново</button>'}
         ${win && info.hasNext ? '<button class="tbtn hit" data-act="restart">Заново</button>' : '<button class="tbtn hit" data-act="menu">В меню</button>'}
         ${win && info.hasNext ? '<button class="tbtn hit" data-act="menu">В меню</button>' : ''}</div>`;

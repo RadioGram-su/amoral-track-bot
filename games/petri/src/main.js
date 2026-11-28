@@ -41,8 +41,7 @@ class Game {
     this.dpr0 = dpr;
     try {
       if (/[#&?]canvas\b/.test(location.hash)) throw new Error('forced canvas');
-      await document.fonts.load('500 20px "IBM Plex Mono"');
-      await document.fonts.load('300 20px "IBM Plex Sans"');
+      try { await document.fonts.load('500 20px "IBM Plex Mono"'); await document.fonts.load('300 20px "IBM Plex Sans"'); } catch (fe) { /* системный фоллбэк */ }
       this.renderer = await new PixiRenderer().init(canvas, w, h, dpr);
     } catch (e) {
       console.warn('WebGL недоступен, включаю Canvas 2D:', e && e.message);
@@ -57,8 +56,9 @@ class Game {
     this.ui._sndSync();
     this.startDemo();
     this.ui.show('menu');
-    window.addEventListener('resize', () => this._resize());
-    window.addEventListener('orientationchange', () => setTimeout(() => this._resize(), 120));
+    const deb = () => { clearTimeout(this._rt); this._rt = setTimeout(() => this._resize(), 140); };
+    window.addEventListener('resize', deb);
+    window.addEventListener('orientationchange', deb);
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.audio.suspend(); if (this.screen === 'play') this.pause(); } else if (this.screen !== 'pause') this.audio.resume(); });
     this.last = performance.now();
     requestAnimationFrame((t) => this._loop(t));
@@ -183,11 +183,12 @@ class Game {
 
   restart() { if (this.cfg) { this.audio.unlock(); this._begin(this.cfg); this.tut = (this.info.mode === 'campaign' && this.info.level <= 3) ? new Tutorial(this.info.level) : null; } }
   nextLevel() { if (this.info && this.info.mode === 'campaign' && this.info.level < 15) this.startCampaign(this.info.level + 1); }
-  toMenu() { this.ui.hideRadial(); this.armed = null; this.startDemo(); this.ui.show('menu'); this.audio.setIntensity(0); }
-  showCampaign() { this.ui.show('campaign'); }
-  showQuick() { this.ui.show('quick'); }
+  toMenu() { if ((this.screen === 'menu' || this.screen === 'campaign' || this.screen === 'quick') && this.sim && !this.sim.over && this.mode === 'demo') { this.screen = 'menu'; this.ui.show('menu'); return; } this.ui.hideRadial(); this.armed = null; this.startDemo(); this.ui.show('menu'); this.audio.setIntensity(0); }
+  showCampaign() { this.screen = 'campaign'; this.ui.show('campaign'); }
+  showQuick() { this.screen = 'quick'; this.ui.show('quick'); }
 
-  pause() { if (this.screen !== 'play') return; this.paused = true; this.screen = 'pause'; this.ui.hideRadial(); this.ui.show('pause'); this.audio.suspend(); }
+  _clearGesture() { this.gesture = null; this.uiState.selected = []; this.uiState.drag = null; this.uiState.hover = -1; }
+  pause() { if (this.screen !== 'play') return; this._clearGesture(); this.paused = true; this.screen = 'pause'; this.ui.hideRadial(); this.ui.show('pause'); this.audio.suspend(); }
   resume() { if (this.screen !== 'pause') return; this.paused = false; this.screen = 'play'; this.ui.show('play'); this.audio.resume(); this.last = performance.now(); }
   setSpeed(k) { this.speed = k; this.ui.setSpeedLabel(); }
   setFraction(f) { this.fraction = f; this.ui.setFracButtons(f); if (this.tut) this.tut.flags.fraction = true; }
@@ -214,7 +215,7 @@ class Game {
     if (id === 'toxin') this.uiState.targets = sim.cells.filter((c) => c.owner >= 0 && c.owner !== this.human && sim.cellVisible(this.human, c)).map((c) => c.id);
     else if (id === 'nutrient') this.uiState.targets = sim.cells.filter((c) => c.owner === this.human).map((c) => c.id);
     else this.uiState.targets = null;
-    if (id === 'antibiotic') this.uiState.ring = { x: WORLD_W / 2, y: WORLD_H / 2, r: ABILITIES.antibiotic.r };
+    this.uiState.ring = id === 'antibiotic' ? { x: WORLD_W / 2, y: WORLD_H / 2, r: ABILITIES.antibiotic.r } : null;
   }
   _cast(c) {
     this.sim.command({ type: 'ability', strain: this.human, ...c });
@@ -242,7 +243,7 @@ class Game {
     return { x: r.ox + c.x * r.s, y: r.oy + c.y * r.s, r: c.r * r.s };
   }
 
-  _bindInput() {
+  _bindCanvasInput() {
     const cv = this.canvas;
     const opt = { passive: false };
     cv.addEventListener('pointerdown', (e) => this._down(e), opt);
@@ -250,7 +251,30 @@ class Game {
     cv.addEventListener('pointerup', (e) => this._up(e), opt);
     cv.addEventListener('pointercancel', (e) => this._cancel(e), opt);
     cv.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  // Аварийный переход на Canvas 2D, если WebGL-рендер падает во время игры (потеря контекста, шейдеры)
+  async _fallbackToCanvas(err) {
+    if (this._fb) return;
+    this._fb = true;
+    console.warn('WebGL-рендер упал, перехожу на Canvas 2D:', err && err.message);
+    try {
+      const c2 = document.createElement('canvas'); c2.id = 'stage';
+      const old = this.canvas; old.replaceWith(c2); this.canvas = c2;
+      this.renderer = await new Canvas2DRenderer().init(c2, window.innerWidth, window.innerHeight, Math.min(this.dpr0, 1.5));
+      this.renderer.reduced = REDUCED;
+      this._hookEvents();
+      this._bindCanvasInput();
+      if (this.sim) this.renderer.bind(this.sim, this.human, this.sim.fog && this.human >= 0);
+      this.renderer.setMenuLayout(this.screen === 'menu');
+      this.renderErr = 0;
+    } catch (e) { console.error('Canvas 2D тоже не запустился', e); }
+  }
+
+  _bindInput() {
+    this._bindCanvasInput();
     window.addEventListener('keydown', (e) => {
+      if ((e.target instanceof HTMLInputElement) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === ' ' || e.key === 'Escape' || e.key === 'p') { e.preventDefault(); if (this.screen === 'play') this.pause(); else if (this.screen === 'pause') this.resume(); }
       else if (this.screen === 'play') {
         if (e.key === '1') this.setFraction(0.25); else if (e.key === '2') this.setFraction(0.5); else if (e.key === '3') this.setFraction(0.75); else if (e.key === '4') this.setFraction(1);
@@ -265,6 +289,7 @@ class Game {
   _down(e) {
     e.preventDefault();
     this.audio.unlock();
+    if (!e.isPrimary) return;                                   // второй палец жест не ломает
     if (this.screen !== 'play' || !this.sim || this.sim.over) return;
     if (this.ui.radialOpen()) return;
     const p = this._pointerWorld(e);
@@ -335,6 +360,7 @@ class Game {
     if (!gs || gs.id !== e.pointerId) return;
     this.gesture = null;
     try { this.canvas.releasePointerCapture(e.pointerId); } catch (er) { /* noop */ }
+    if (this.screen !== 'play') { this._clearGesture(); return; }
     const p = this._pointerWorld(e);
     if (gs.armed) {
       this._cast({ ability: 'antibiotic', x: p.x, y: p.y });
@@ -364,7 +390,7 @@ class Game {
     const gs = this.gesture;
     if (!gs || gs.id !== e.pointerId) return;
     this.gesture = null; this.uiState.selected = []; this.uiState.drag = null; this.uiState.hover = -1;
-    if (gs.armed) this.uiState.ring = null;
+    if (gs.armed) { this.uiState.ring = null; this.armed = null; }
   }
 
   _openRadial(c) {
@@ -397,7 +423,8 @@ class Game {
     const sim = this.sim;
     if (!sim) return;
     let steps = 0;
-    const running = (this.screen === 'play' || this.screen === 'menu') && !this.paused;
+    const demoScreen = this.screen === 'menu' || this.screen === 'campaign' || this.screen === 'quick';
+    const running = (this.screen === 'play' || demoScreen) && !this.paused;
     if (running && !sim.over) {
       this.acc += dt * (this.screen === 'play' ? this.speed : 1);
       while (this.acc >= DT && steps < 8) { sim.step(); this.acc -= DT; steps++; }
@@ -405,8 +432,7 @@ class Game {
     }
     const alpha = this.acc / DT;
     // демо перезапускается по завершении
-    if (this.screen === 'menu' && sim.over) { this.startDemo(); return; }
-    if (this.screen === 'menu' && sim.t > 300) { this.startDemo(); return; }
+    if (demoScreen && (sim.over || sim.t > 300)) { const sc = this.screen; this.startDemo(); this.screen = sc; return; }
     // подсказки обучения
     if (this.screen === 'play' && this.tut && !sim.over) {
       const h = this.tut.update(dt, this);
@@ -419,7 +445,15 @@ class Game {
       this.audio.setIntensity(Math.min(1, sim.mc / 160));
     }
     const vdt = this.paused ? dt * 0.15 : dt * (this.screen === 'play' ? Math.min(this.speed, 2) : 1);
-    this.renderer.frame(vdt, alpha, this.screen === 'play' || this.screen === 'pause' ? this.uiState : null);
+    if (this._fb && !this.renderer.sim && this.sim) return;      // переключение рендера ещё идёт
+    try {
+      this.renderer.frame(vdt, alpha, this.screen === 'play' || this.screen === 'pause' ? this.uiState : null);
+      this.renderErr = 0;
+    } catch (e) {
+      this.renderErr = (this.renderErr || 0) + 1;
+      if (this.renderErr >= 3 && this.renderer.kind === 'webgl') this._fallbackToCanvas(e);
+      else if (this.renderErr === 1) console.error('Ошибка кадра', e);
+    }
     // итог
     if (this.screen === 'play' && sim.over && !this.shown) {
       this.resultT += dt;
@@ -435,7 +469,12 @@ class Game {
       stars = starsFor(sim, info.level);
       const prev = recordResult(info.level, stars, o.time);
       if (!prev.best || o.time < prev.best) hint = prev.best ? 'Новый лучший результат.' : '';
-      if (stars < 3) hint += (hint ? ' ' : '') + (sim.strains[0].startLost > 0 ? 'Третья звезда — без потери стартовых клеток.' : sim.over.time > LEVELS[info.level - 1].par ? `Вторая звезда — быстрее ${Math.floor(LEVELS[info.level - 1].par / 60)}:${String(LEVELS[info.level - 1].par % 60).padStart(2, '0')}.` : '');
+      const par = LEVELS[info.level - 1].par;
+      const parTxt = `${Math.floor(par / 60)}:${String(par % 60).padStart(2, '0')}`;
+      const need = [];
+      if (o.time > par) need.push(`быстрее ${parTxt}`);
+      if (sim.strains[0].startLost > 0) need.push('без потери стартовых клеток');
+      if (need.length) hint += (hint ? ' ' : '') + 'Больше звёзд: ' + need.join(' и ') + '.';
     }
     this.audio.play(o.result === 'win' ? 'win' : 'lose');
     this.vib(o.result === 'win' ? [20, 60, 20] : [40]);
@@ -445,8 +484,20 @@ class Game {
   }
 
   // ——— тестовый хук ———
+  // «Назад» в Android-обёртке: игра → пауза, пауза → продолжить, экраны меню → главное меню. true — обработано
+  _back() {
+    if (this.ui.radialOpen()) { this.ui.hideRadial(); return true; }
+    if (this.armed) { this.armed = null; this.uiState.targets = null; this.uiState.ring = null; return true; }
+    if (this.screen === 'play') { this.pause(); return true; }
+    if (this.screen === 'pause') { this.resume(); return true; }
+    if (this.screen === 'campaign' || this.screen === 'quick') { this.ui.show('menu'); return true; }
+    if (this.screen === 'result') { this.toMenu(); return true; }
+    return false;
+  }
+
   _exposeHook() {
     const g = this;
+    window.__petriBack = () => g._back();
     window.__game = {
       get state() {
         const sim = g.sim;
@@ -487,4 +538,10 @@ class Game {
 }
 
 const game = new Game();
-game.init().catch((e) => { console.error('Ошибка запуска', e); document.body.insertAdjacentHTML('beforeend', '<pre style="position:fixed;top:0;left:0;z-index:9;color:#a00;font:12px monospace;white-space:pre-wrap">' + (e && e.stack || e) + '</pre>'); });
+game.init().catch((e) => {
+  console.error('Ошибка запуска', e);
+  const pre = document.createElement('pre');
+  pre.style.cssText = 'position:fixed;top:0;left:0;z-index:9;color:#a00;font:12px monospace;white-space:pre-wrap';
+  pre.textContent = String((e && e.stack) || e);
+  document.body.appendChild(pre);
+});

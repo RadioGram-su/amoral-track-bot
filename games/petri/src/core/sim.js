@@ -286,7 +286,8 @@ export class Sim {
       const c = this.cells[cmd.cell];
       if (!c || c.owner !== s.id) return false;
       const target = Math.min(c.garrison + a.amount, CAP[c.level] + a.overCap);
-      if (target > c.garrison) c.garrison = target;
+      if (target <= c.garrison) return false;   // клетка уже переполнена — способность не тратим впустую
+      c.garrison = target;
       this._ev(EV.ABILITY, aIdx, c.x, c.y, s.id, c.id);
     } else if (id === 'viscosity') {
       s.visc = a.dur;
@@ -311,7 +312,6 @@ export class Sim {
       const d = Math.hypot(c.x - x, c.y - y);
       if (d < a.r + c.r * 0.4) {
         // урон гарнизону растёт вместе с кольцом
-        c.pendingKill = (c.pendingKill || 0) + 1;
         c.garrison *= 1 - a.killGar;
         this.strains[c.owner].lastFight = this.t;
       }
@@ -395,7 +395,6 @@ export class Sim {
     for (let k = 0; k < this.nC; k++) {
       const c = this.cells[k];
       if (c.toxin > 0) { c.toxin -= dt; if (c.toxin <= 0) { c.toxin = 0; this._ev(EV.TOXIN_END, c.id); } }
-      if (c.pendingKill) c.pendingKill = 0;
       // митоз
       if (c.up > 0) {
         c.up -= dt;

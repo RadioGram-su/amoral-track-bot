@@ -11,7 +11,7 @@ const res = await build({
   entryPoints: [r('src/main.js')], bundle: true, minify: true, format: 'iife', target: ['es2020'],
   write: false, legalComments: 'none', define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'warning',
 });
-let js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+let js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 
 // Шрифты IBM Plex: только нужные начертания и подмножества cyrillic + latin
 const RANGE = {

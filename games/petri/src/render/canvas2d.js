@@ -121,6 +121,7 @@ export class Canvas2DRenderer {
       else if (k === EV.CAPTURE) {
         const id = e[1] | 0, c = sim.cells[id];
         this.field.setOwner(id, e[3] | 0, e[2] | 0, e[4], e[5]);
+        this.field.setLevel(id, c.level, c.type);
         const v = this.views[id]; v.squeeze(110); v.dye = { from: e[3] | 0, to: e[2] | 0, t: 0, x: e[4], y: e[5] };
         this.ripples.push({ x: c.x, y: c.y, s: e[2] | 0, t: 0, d: 1.8, r0: c.r, r1: c.r * 4.5 });
         const ang = Math.atan2(c.y - WORLD_H / 2, c.x - WORLD_W / 2);
@@ -184,7 +185,7 @@ export class Canvas2DRenderer {
       const doom = sim.mdoom[i];
       g.globalAlpha = doom > 0 ? clamp((doom - sim.t) / 0.7, 0.15, 1) : 1;
       g.save(); g.translate(x, yy); g.rotate(a);
-      g.drawImage(A, f * fr, row * fh, fr, fh, -MICROBE_ANCHOR_X * ms, -MICROBE_H / 2 * ms, fr / this.ppu * 1.18, fh / this.ppu * 1.18);
+      g.drawImage(A, f * fr, row * fh, fr, fh, -MICROBE_ANCHOR_X * 1.18, -MICROBE_H / 2 * 1.18, fr / this.ppu * 1.18, fh / this.ppu * 1.18);
       g.restore();
     }
     g.globalAlpha = 1;

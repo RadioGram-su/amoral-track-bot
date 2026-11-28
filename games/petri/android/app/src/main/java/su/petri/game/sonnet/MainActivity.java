@@ -89,6 +89,15 @@ public class MainActivity extends Activity {
         if (hasFocus) hideSystemUi();
     }
 
+    // «Назад»: игра → пауза / меню, а на главном экране — обычный выход из приложения
+    @Override
+    public void onBackPressed() {
+        if (web == null) { super.onBackPressed(); return; }
+        web.evaluateJavascript("(window.__petriBack && window.__petriBack()) ? 'h' : 'x'", value -> {
+            if (value == null || !value.contains("h")) MainActivity.super.onBackPressed();
+        });
+    }
+
     @Override
     protected void onPause() {
         if (web != null) web.onPause();

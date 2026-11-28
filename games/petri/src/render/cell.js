@@ -353,7 +353,11 @@ export class CellView {
   }
 
   _deco(dt, S, R, ow, t, px) {
-    const g = this.deco; g.clear();
+    const g = this.deco;
+    const any = S.type === 'flagellate' || S.type === 'dividing' || S.type === 'chemo' || this.phagos.length > 0;
+    if (!any) { if (this.decoDrawn) { g.clear(); this.decoDrawn = false; } return; }
+    this.decoDrawn = true;
+    g.clear();
     const col = owner2hex(S.owner);
     const ink = 0x23201c;
     const colN = hexNum(col);

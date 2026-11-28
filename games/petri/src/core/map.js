@@ -63,7 +63,7 @@ function strengths(cells, startSets) {
 }
 
 function build(seed, o, attempt) {
-  const rng = new Rng((toSeed(seed) * 2654435761 + attempt * 40503) >>> 0);
+  const rng = new Rng((Math.imul(toSeed(seed), 2654435761) + Math.imul(attempt, 40503)) >>> 0);
   const n = countFor(o.size, rng);
   const k = o.strains;
   const sc = Math.max(1, o.startCount | 0);

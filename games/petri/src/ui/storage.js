@@ -9,7 +9,7 @@ export function loadSave() {
   try { const raw = localStorage.getItem(KEY); if (raw) data = JSON.parse(raw); } catch (e) { data = null; }
   const d = defaults();
   if (data && typeof data === 'object') {
-    Object.assign(d.cleared, data.cleared || {});
+    for (const [k, v] of Object.entries(data.cleared || {})) if (v && Number.isFinite(v.stars) && Number.isFinite(v.best)) d.cleared[k] = { stars: v.stars | 0, best: v.best | 0 };
     Object.assign(d.settings, data.settings || {});
     Object.assign(d.quick, data.quick || {});
     d.bestQuick = data.bestQuick ?? null;

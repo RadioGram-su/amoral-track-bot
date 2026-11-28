@@ -1,7 +1,7 @@
 // Рендер Pixi: сцена «препарата под микроскопом». Состояние симуляции читается только на чтение.
 import 'pixi.js/unsafe-eval';   // без new Function: работает и под строгим CSP (Artifact, WebView)
 import { Application, Container, Sprite, Texture, Rectangle, Graphics, CanvasSource } from 'pixi.js';
-import { WORLD_W, WORLD_H, DT, CAP, TYPES } from '../core/balance.js';
+import { WORLD_W, WORLD_H, DT, CAP, TYPES, MICROBE } from '../core/balance.js';
 import { EV } from '../core/sim.js';
 import {
   PAL, hexNum, mkCanvas, makeBodyTexture, makeOutlineTexture, makeSoftBandTexture, makeNucleusTexture,
@@ -14,7 +14,7 @@ import { makeLensFilter, makeFocusFilter } from './filters.js';
 
 const TAU = Math.PI * 2;
 const FRAMES = 12;
-const MAXM = 2600;
+const MAXM = MICROBE.maxCount;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 
@@ -55,6 +55,9 @@ export class PixiRenderer {
     this._buildScene();
     this.resize(w, h, dpr);
     // пробный кадр: если шейдеры/GL не заработали — бросаем исключение, main включит Canvas 2D
+    this.worldF.filters = [this.focus];   // шейдер расфокуса компилируем заранее, а не при первом тумане
+    this.app.render();
+    this.worldF.filters = [];
     this.app.render();
     const gl = this.app.renderer.gl;
     if (gl && gl.getError && gl.isContextLost && gl.isContextLost()) throw new Error('context lost');
@@ -320,6 +323,7 @@ export class PixiRenderer {
   _onCapture(id, newOwner, oldOwner, x, y) {
     const sim = this.sim, c = sim.cells[id], v = this.views[id];
     this.field.setOwner(id, oldOwner, newOwner, x, y);
+    this.field.setLevel(id, c.level, c.type);
     if (v) { v.startDye(oldOwner, newOwner, x, y); v.squeeze(110); v.impulseAt(Math.atan2(y - c.y, x - c.x), -90, 0.8); v.mit = null; }
     this.cellOwner[id] = newOwner;
     this._ripple(c.x, c.y, newOwner, c.r, c.r * 4.5, 1.8, 0.4);
@@ -498,7 +502,7 @@ export class PixiRenderer {
     // линза
     const u = this.lens.resources.lensUniforms.uniforms;
     u.uTime = t; u.uBlur = this.quality >= 0.75 ? 0.38 + 0.34 * Math.sin(t * 0.33) : 0;
-    this.visc += ((sim.strains.some((st) => st.visc > 0 && st.id !== hs) || sim.strains.some((st) => st.visc > 0) ? 1 : 0) - this.visc) * Math.min(1, dt * 2);
+    this.visc += ((sim.anyVisc ? 1 : 0) - this.visc) * Math.min(1, dt * 2);
     u.uVisc = this.visc * 1.1;
     this.viscTint.alpha = this.visc * 0.07;
     this.app.render();
@@ -509,7 +513,7 @@ export class PixiRenderer {
     const owner = c.owner, hs = this.humanStrain;
     let str;
     if (this.fogOn && owner !== hs && !focused) str = '?';
-    else str = String(Math.max(0, Math.ceil(c.garrison - 1e-6)));
+    else str = String(Math.min(999, Math.max(0, Math.ceil(c.garrison - 1e-6))));
     if (str !== L.shown) {
       L.shown = str;
       const n = str.length;

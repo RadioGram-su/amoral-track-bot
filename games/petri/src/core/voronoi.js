@@ -12,10 +12,11 @@ export function cellWeight(level, type) {
 }
 
 // owner[i] = индекс клетки (Uint8) для пикселя; area[c] = доля площади чашки
-export function createDiagram() {
+export function createDiagram(res = GRID_RES) {
+  const nx = Math.ceil(WORLD_W / res), ny = Math.ceil(WORLD_H / res);
   return {
-    nx: GRID_W, ny: GRID_H, res: GRID_RES,
-    owner: new Uint8Array(GRID_W * GRID_H),
+    nx, ny, res,
+    owner: new Uint8Array(nx * ny),
     area: new Float32Array(64),
     count: new Uint32Array(64),
   };

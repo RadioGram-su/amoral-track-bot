@@ -15,10 +15,13 @@ function countFor(size, rng) {
 }
 
 // Best-candidate: из K кандидатов берём самый удалённый от уже поставленных (≥ MIN_CELL_DIST)
-function bestCandidate(rng, pts, ok, K = 28) {
+// угол с масштабной шкалой («10 мкм») остаётся свободным; для симметричных чашек — и зеркальный угол
+const inCorner = (p, sym) => (p.x > 700 && p.y > 1590) || (sym && p.x < 300 && p.y < 210);
+function bestCandidate(rng, pts, ok, K = 28, sym = false) {
   let best = null, bd = -1;
   for (let k = 0; k < K; k++) {
     const p = { x: rng.range(MARGIN, WORLD_W - MARGIN), y: rng.range(MARGIN, WORLD_H - MARGIN) };
+    if (inCorner(p, sym)) continue;
     if (ok && !ok(p)) continue;
     let md = Infinity;
     for (const q of pts) { const d = dist(p, q); if (d < md) md = d; }
@@ -84,7 +87,7 @@ function build(seed, o, attempt) {
     let guard = 0;
     while (top.length < half && guard++ < 400) {
       const all = pts;
-      const p = bestCandidate(rng, all, okTop);
+      const p = bestCandidate(rng, all, okTop, 28, true);
       if (!p) continue;
       pts.push(p); top.push(p);
       pts.push(mirror(p));

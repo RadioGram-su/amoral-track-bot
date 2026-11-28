@@ -18,6 +18,13 @@ function check(cond, msg) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const state = page => page.evaluate(() => window.__game.state);
+/* Тап как на телефоне: между нажатием и отпусканием проходят кадры (проверяет задержку). */
+async function tapSlow(page, x, y) {
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await sleep(140);
+  await page.mouse.up();
+}
 
 /* ---------- генераторы синтетических росчерков (отдельно от эталонов игры) ---------- */
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -110,8 +117,8 @@ const pickY = i => 844 * 0.3 + i * (92 + 14) + 46;
 
 async function botStep(page, s, ctl) {
   if (s.screen === 'menu') { await page.mouse.click(195, 420); return; }
-  if (s.screen === 'pick') { await page.mouse.click(195, pickY(pickIndex(s.choices))); return; }
-  if (s.screen === 'unlock') { await page.mouse.click(195, 420); return; }
+  if (s.screen === 'pick') { await tapSlow(page, 195, pickY(pickIndex(s.choices))); return; }
+  if (s.screen === 'unlock') { await tapSlow(page, 195, 420); return; }
   if (s.screen !== 'play' || !ctl.cast || s.phase !== 'fight') return;
   if (Date.now() - ctl.lastCast < 380) return;
   const inView = s.enemies.filter(e => e.y > 20 && e.y < s.crystal.y);
@@ -168,12 +175,12 @@ async function gameFlow(browser) {
   await shot(page, 'menu.png');
   check((await state(page)).screen === 'menu', 'стартовый экран — меню');
 
-  // звук: кнопка переключает и запоминает выбор
-  await page.mouse.click(300, 34);
+  // звук: кнопка переключает и запоминает выбор (тап с задержкой, как на телефоне)
+  await tapSlow(page, 300, 34);
   let s = await state(page);
   const stored = await page.evaluate(() => localStorage.getItem('runovyaz.sound'));
   check(s.sound === false && stored === '0', 'кнопка звука выключает звук и сохраняет выбор');
-  await page.mouse.click(300, 34);
+  await tapSlow(page, 300, 34);
   s = await state(page);
   check(s.sound === true, 'кнопка звука снова включает звук');
 
@@ -181,6 +188,12 @@ async function gameFlow(browser) {
   await page.mouse.click(195, 420);
   await page.waitForFunction(() => window.__game.state.screen === 'play');
   check(true, 'тап по меню начинает игру');
+
+  // ручная пауза кнопкой и продолжение кнопкой «Продолжить» (тапы с задержкой)
+  await tapSlow(page, 352, 34);
+  check((await state(page)).screen === 'pause', 'кнопка паузы ставит игру на паузу (тап с задержкой)');
+  await tapSlow(page, 195, 397);
+  check((await state(page)).screen === 'play', 'кнопка «Продолжить» снимает паузу (тап с задержкой)');
 
   // --- обучение: рисуем «^» поверх первой искры реальным вводом мыши ---
   await page.waitForFunction(() => {

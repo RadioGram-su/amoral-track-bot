@@ -2351,8 +2351,9 @@ function onUp(ev) {
   if (G.stroke && ev.pointerId === G.pid) { onStrokeEnd(); return; }
   if (G.pressBtn) {
     const b = G.pressBtn; G.pressBtn = null;
+    // UI.btns пересоздаётся каждый кадр, поэтому сравниваем кнопки по действию, а не по ссылке
     const still = hitBtn(p);
-    if (still === b) { runAct(b.act, p); return; }
+    if (still && still.act === b.act) { runAct(b.act, p); return; }
   }
   // тапы по экранам без кнопок
   if (G.screen === 'menu') { startGame(); return; }

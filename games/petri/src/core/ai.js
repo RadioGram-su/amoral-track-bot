@@ -446,14 +446,7 @@ export class AIController {
       const src = [];
       for (const c of sources) {
         const t = trip(c, T);
-        if (t >= (enemyT ? MAX_TRIP_ENEMY : MAX_TRIP)) continue;
-        let loss = 0;
-        for (const ph of phagos) {
-          if (ph === T) continue;
-          const sd = segDist(ph.x, ph.y, c.x, c.y, T.x, T.y);
-          if (sd < B.phago.radius) loss += (2 * Math.sqrt(B.phago.radius ** 2 - sd * sd)) / B.speed / B.phago.interval;
-        }
-        src.push({ c, t, s: info.get(c.id).surplus, loss });
+        if (t < (enemyT ? MAX_TRIP_ENEMY : MAX_TRIP)) src.push({ c, t, s: info.get(c.id).surplus, loss: 0 });
       }
       if (!src.length) continue;
       src.sort((a, b) => a.t - b.t);
@@ -461,6 +454,12 @@ export class AIController {
       let total = 0, tmax = 0, loss = 0, ok = false, need = 0, smax = 0, rateSum = 0;
       for (const o of src) {
         if (used.length >= maxS) break;
+        // потери на фагоцитах вдоль пути — только для реально задействованных источников (≤ maxS)
+        for (const ph of phagos) {
+          if (ph === T) continue;
+          const sd = segDist(ph.x, ph.y, o.c.x, o.c.y, T.x, T.y);
+          if (sd < B.phago.radius) o.loss += (2 * Math.sqrt(B.phago.radius ** 2 - sd * sd)) / B.speed / B.phago.interval;
+        }
         used.push(o);
         total += o.s;
         rateSum += info.get(o.c.id).rate;

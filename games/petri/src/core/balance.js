@@ -79,22 +79,22 @@ export const B = {
 
   // оценка угрозы: вражеский гарнизон в радиусе near учитывается полностью, дальше far — не учитывается;
   // front — дальность «фронтовой» клетки; reserveCap — резерв не выше этой доли вместимости
-  aiThreat: { near: 260, far: 800, front: 650, reserveCap: 0.75, rest: 0.5 },
+  aiThreat: { near: 260, far: 800, front: 650, reserveCap: 0.85, rest: 0.5 },
   aiMinScoreNeutral: 0.3,           // порог оценки для захвата нейтрала
   // контрудар по клетке, только что ударившей по нам: окно (с) и прибавка ценности (×1 + counter·value)
   aiCounter: { window: 8, value: 0.8 },
   // дебют: до until с порог оценки атаки на врага ×minScoreK
-  aiOpening: { until: 0, minScoreK: 1 },
+  aiOpening: { until: 90, minScoreK: 2 },
   aiSaveWait: 6,                    // с — сколько ИИ готов копить на лучший нейтрал
   // оборона: какую долю своего резерва соседняя фронтовая / тыловая клетка отдаёт на подмогу;
   // streamK — сколько ещё ждать от источника, который продолжает выпускать (доля уже летящих)
-  aiDefense: { frontLend: 0.6, rearLend: 0.9, streamK: 1.0 },
+  aiDefense: { frontLend: 0.4, rearLend: 0.9, streamK: 1.0 },
   // рост клеток ИИ: окупаемость пути (с) сравнивается с горизонтом horizon·econ (на фронте ×frontK,
   // у полной клетки ×fullK, если рядом дешёвые нейтралы ×cheapK); phagoGain — условная «польза» фагоцита, микробов/с
   aiEcon: { horizon: 100, frontK: 0.4, fullK: 2, cheapK: 0.5, buffer: 2, phagoGain: 0.6 },
 
   // анти-пат: со временем ИИ становится настойчивее (меньше резервы и маржа, больше источников)
-  impatience: { start: 240, perMin: 0.15, max: 1.0, sources: 5, support: 0.6, lend: 0.8, press: 1.5, feas: 0.5 },
+  impatience: { start: 240, perMin: 0.15, max: 1.0, sources: 5, support: 0.6, lend: 0.8, press: 1.5, feas: 0 },
 };
 
 export const STRAIN_NAMES = ['Метиленовый синий', 'Эозин', 'Сафранин', 'Малахитовый зелёный'];

@@ -28,7 +28,8 @@ function runMatch(job) {
   let cfg;
   if (job.campaign) {
     cfg = levelConfig(CAMPAIGN[job.campaign - 1], { H: 1800, seedSalt: job.run });
-    cfg.strains[0] = { kind: 'ai', personality: 'balanced', difficulty: 'medium' };
+    // ИИ-игрок занимает место человека, но с его стартовым гарнизоном (раньше гарнизон препарата терялся)
+    cfg.strains[0] = { ...cfg.strains[0], kind: 'ai', personality: 'balanced', difficulty: 'medium' };
   } else {
     cfg = { seed: job.seed, H: job.H || 1800, cells: job.cells, fog: !!job.fog, strains: job.strains, types: job.types || ['normal', 'cyst', 'divider', 'flagellar', 'chemo'] };
   }
@@ -144,6 +145,15 @@ async function main() {
       const strains = [];
       for (let k = 0; k < K; k++) strains.push({ personality: p, difficulty: d });
       C.push(add({ kind: 'M', seed: 15000 + i * 17, cells: Math.max(K * 4, sizes[i % 4]), fog: i % 5 === 0, strains }));
+    }
+    // дополнительные зеркальные матчи на 3–4 штамма: слоты 2 и 3 встречаются только в них, без этого
+    // разброс по слотам меряется с шумом ±5–6 п.п. на слот
+    for (let i = 0; i < Math.round(120 * S); i++) {
+      const K = 3 + (i % 2);
+      const p = PERS[i % 3], d = ['easy', 'medium', 'hard'][(i >> 1) % 3];
+      const strains = [];
+      for (let k = 0; k < K; k++) strains.push({ personality: p, difficulty: d });
+      C.push(add({ kind: 'M', seed: 25000 + i * 23, cells: Math.max(K * 4, sizes[(i >> 1) % 4]), fog: i % 5 === 0, strains }));
     }
   }
   // D. Детерминизм: те же сиды дважды

@@ -1,0 +1,28 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace = 'su.petri.game.opus'
+    compileSdk = 35
+    defaultConfig {
+        applicationId = 'su.petri.game.opus'
+        minSdk = 24
+        targetSdk = 35
+        versionCode = 1
+        versionName = '1.0'
+    }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig = signingConfigs.debug   // подпись debug-ключом: APK ставится сразу, без своего keystore
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    sourceSets {
+        main { assets.srcDirs += ['../../web'] }   // web/index.html попадает в assets как index.html
+    }
+}

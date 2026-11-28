@@ -76,6 +76,12 @@ function chooseStarts(rng, pts, K, H) {
     const sc = md * (0.9 + rng() * 0.2);
     if (sc > bestScore) { bestScore = sc; best = set; }
   }
+  // порядок выбора не должен определять слот: «первый» старт случаен, а последние по построению ближе
+  // к центру (их зажимают со всех сторон) — перемешиваем назначение стартов штаммам
+  for (let i = best.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const t = best[i]; best[i] = best[j]; best[j] = t;
+  }
   return best;
 }
 
@@ -97,11 +103,17 @@ export function fairness(cells, K) {
     for (let j = 0; j < K; j++) if (j !== k) md = Math.min(md, dist(s, starts[j]));
     return md;
   });
+  // «открытость» старта: сколько соперников рядом (в свалке на троих-четверых центральный старт бьют со всех сторон)
+  const expo = starts.map((s, k) => {
+    let e = 0;
+    for (let j = 0; j < K; j++) if (j !== k) e += Math.exp(-dist(s, starts[j]) / 450);
+    return e;
+  });
   const skew = (arr) => {
     const mean = arr.reduce((a, b) => a + b, 0) / arr.length;
     return mean > 0 ? (Math.max(...arr) - Math.min(...arr)) / mean : 0;
   };
-  return { econ, near, econSkew: skew(econ), distSkew: skew(near), minDist: Math.min(...near) };
+  return { econ, near, expo, econSkew: skew(econ), distSkew: skew(near), expoSkew: K > 2 ? skew(expo) : 0, minDist: Math.min(...near) };
 }
 
 function minStartDist(K, H) {
@@ -149,10 +161,10 @@ export function generateMap(opts) {
       else c.type = types[0] === 'normal' ? 'normal' : rng.pick(types);
     }
     const f = fairness(cells, K);
-    const sk = Math.max(f.econSkew, f.distSkew * 0.8);
+    const sk = Math.max(f.econSkew, f.distSkew * 0.8, f.expoSkew * 0.7);
     const okDist = f.minDist >= minStartDist(K, H);
     if (okDist && sk < bestSkew) { bestSkew = sk; best = { W, H, cells, seed: opts.seed, attempt, fairness: f }; }
-    if (okDist && f.econSkew <= 0.10 && f.distSkew <= 0.12) break;
+    if (okDist && f.econSkew <= 0.10 && f.distSkew <= 0.12 && f.expoSkew <= 0.14) break;
   }
   if (!best) throw new Error('map generation failed');
   return best;

@@ -67,16 +67,30 @@ export const B = {
 
   // --- характеры ИИ ---
   personality: {
-    // aggression: множитель привлекательности атак; econ: склонность к росту; reserve: доля угрозы, оставляемая дома
-    predator:   { support: 0.2, aggression: 1.35, econ: 0.55, homeFrac: 0.12, reserve: 0.35, margin: 0.0,  minScore: 0.35, maxSources: 4, scav: 0.0, enemyBias: 1.25 },
-    colonizer:  { support: 0.45, aggression: 0.85, econ: 1.35, homeFrac: 0.35, reserve: 0.75, margin: 0.2,  minScore: 0.6,  maxSources: 5, scav: 0.0, enemyBias: 0.9 },
-    scavenger:  { support: 0.3, aggression: 1.05, econ: 0.9,  homeFrac: 0.22, reserve: 0.5,  margin: 0.05, minScore: 0.45, maxSources: 4, scav: 1.0, enemyBias: 1.1 },
-    balanced:   { support: 0.35, aggression: 1.0,  econ: 1.0,  homeFrac: 0.22, reserve: 0.55, margin: 0.08, minScore: 0.45, maxSources: 4, scav: 0.4, enemyBias: 1.0 },
-    passive:    { support: 1, aggression: 0.0,  econ: 0.6,  homeFrac: 0.5,  reserve: 1.0,  margin: 9,    minScore: 99,   maxSources: 1, scav: 0.0, enemyBias: 0 },
+    // aggression: множитель привлекательности атак; econ: склонность к росту; reserve: доля угрозы, оставляемая дома;
+    // homeFrac: минимум гарнизона фронтовой клетки (доля вместимости); support: учёт подкреплений врага;
+    // danger: страх контратаки по захваченной клетке; attacks: атак за одно «думание»
+    predator:   { support: 0.3, aggression: 1.35, econ: 0.55, homeFrac: 0.27, reserve: 0.5, margin: 0.0,  minScore: 0.35, maxSources: 4, scav: 0.0, enemyBias: 1.25, danger: 0.35, attacks: 2, expand: 1.0 },
+    colonizer:  { support: 0.5, aggression: 0.85, econ: 1.35, homeFrac: 0.32, reserve: 0.65, margin: 0.2,  minScore: 0.6,  maxSources: 5, scav: 0.0, enemyBias: 0.9, danger: 0.9, attacks: 1, expand: 1.1, econFirst: true },
+    scavenger:  { support: 0.4, aggression: 1.05, econ: 0.9,  homeFrac: 0.3,  reserve: 0.6,  margin: 0.05, minScore: 0.45, maxSources: 4, scav: 1.0, enemyBias: 1.1, danger: 0.6, attacks: 1, expand: 0.95 },
+    balanced:   { support: 0.4, aggression: 1.0,  econ: 1.0,  homeFrac: 0.3,  reserve: 0.6, margin: 0.08, minScore: 0.45, maxSources: 4, scav: 0.4, enemyBias: 1.0, danger: 0.6, attacks: 1, expand: 1.0 },
+    passive:    { support: 1, aggression: 0.0,  econ: 0.6,  homeFrac: 0.5,  reserve: 1.0,  margin: 9,    minScore: 99,   maxSources: 1, scav: 0.0, enemyBias: 0, danger: 1, attacks: 0, expand: 0 },
   },
 
-  // мягкий анти-пат: со временем ИИ становится настойчивее
-  impatience: { start: 150, perMin: 0.12, max: 0.6 },
+  // оценка угрозы: вражеский гарнизон в радиусе near учитывается полностью, дальше far — не учитывается;
+  // front — дальность «фронтовой» клетки; reserveCap — резерв не выше этой доли вместимости
+  aiThreat: { near: 260, far: 800, front: 650, reserveCap: 0.75, rest: 0.5 },
+  aiMinScoreNeutral: 0.3,           // порог оценки для захвата нейтрала
+  aiSaveWait: 6,                    // с — сколько ИИ готов копить на лучший нейтрал
+  // оборона: какую долю своего резерва соседняя фронтовая / тыловая клетка отдаёт на подмогу;
+  // streamK — сколько ещё ждать от источника, который продолжает выпускать (доля уже летящих)
+  aiDefense: { frontLend: 0.6, rearLend: 0.9, streamK: 1.0 },
+  // рост клеток ИИ: окупаемость пути (с) сравнивается с горизонтом horizon·econ (на фронте ×frontK,
+  // у полной клетки ×fullK, если рядом дешёвые нейтралы ×cheapK); phagoGain — условная «польза» фагоцита, микробов/с
+  aiEcon: { horizon: 100, frontK: 0.4, fullK: 2, cheapK: 0.5, buffer: 2, phagoGain: 0.6 },
+
+  // анти-пат: со временем ИИ становится настойчивее (меньше резервы и маржа, больше источников)
+  impatience: { start: 240, perMin: 0.15, max: 1.0, sources: 5, support: 0.6, lend: 0.8, press: 1.5, feas: 0.5 },
 };
 
 export const STRAIN_NAMES = ['Метиленовый синий', 'Эозин', 'Сафранин', 'Малахитовый зелёный'];

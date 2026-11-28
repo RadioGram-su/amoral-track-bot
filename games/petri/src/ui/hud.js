@@ -11,7 +11,7 @@ let built = null;
 let toastTimer = 0;
 
 // Короткие имена для панели (полные — в подсказках и журнале).
-const SHORT = { nutrient: 'Капля', toxin: 'Токсин', antibiotic: 'Антибиотик', viscosity: 'Вязкость' };
+const SHORT = { nutrient: 'Капля', toxin: 'Токсин', antibiotic: 'Антибиот.', viscosity: 'Вязкость' };
 
 export function mountHud(layer) {
   root = document.createElement('div');
@@ -130,7 +130,7 @@ export function updateHud(st) {
   let html = '';
   st.strains.forEach((s, i) => {
     const name = s.human ? 'Вы' : 'ИИ ' + i;
-    html += `<span class="sc${st.eliminated[i] ? ' out' : ''}"><i style="background:rgb(${dye(i).join(',')})"></i>${esc(name)} <b>${cnt[i]}</b></span>`;
+    html += `<span class="sc${st.eliminated[i] ? ' out' : ''}"><i style="background:rgb(${dye(i).join(',')})"></i>${esc(name)} · <b>${cnt[i]}</b></span>`;
   });
   if (strainsEl.dataset.k !== html) {
     strainsEl.innerHTML = html;

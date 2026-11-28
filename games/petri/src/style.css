@@ -35,7 +35,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sc i{width:8px;height:8px;border-radius:50%;display:inline-block}
 .sc.out{opacity:.35}
 .objective{position:absolute;right:16px;top:calc(56px + env(safe-area-inset-top));font-size:13px;color:var(--ink2)}
-.scale{position:absolute;left:16px;bottom:calc(122px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--ink2)}
+.scale{position:absolute;right:16px;top:calc(76px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:13px;color:var(--ink2)}
 .scale i{display:block;width:40px;height:5px;border:1px solid var(--ink2);border-top:0}
 .toast{position:absolute;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);font-size:14px;padding:7px 12px;background:var(--sheet);border:1px solid var(--line);opacity:0;transition:opacity .35s ease;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
 .toast.show{opacity:1}

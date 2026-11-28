@@ -264,14 +264,21 @@ export function step(st) {
   }
   recountCells(st);
   // 3. ИИ: решения раз в 0.8–1.5 с (джиттер), видит только фокус.
-  for (const strain of st.strains) {
+  // Порядок обхода вращается по номеру шага: нет систематического первого хода у штамма 0.
+  const ns = st.strains.length;
+  const soff = st.steps % ns;
+  for (let k = 0; k < ns; k++) {
+    const strain = st.strains[(k + soff) % ns];
     if (strain.ai && st.t >= strain.ai.next) aiDecide(st, strain.id);
   }
   // 4. Отложенные эффекты, симбионты.
   runEffects(st);
   computeSymbionts(st);
   // 5. Рост, выпуск, фагоциты.
-  for (const c of st.cells) {
+  const nc = st.cells.length;
+  const coff = st.steps % nc;
+  for (let k = 0; k < nc; k++) {
+    const c = st.cells[(k + coff) % nc];
     if (c.owner >= 0 && !isToxic(st, c) && c.garrison < c.cap) {
       c.garrison = Math.min(c.cap, c.garrison + growthRate(st, c) * DT);
     }

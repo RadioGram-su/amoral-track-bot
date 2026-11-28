@@ -631,19 +631,20 @@ export class Sim {
       }
     }
     if (this.result) return;
-    const living = this.strains.filter((s) => s.alive);
+    let nLiving = 0, lastLiving = null;
+    for (const s of this.strains) if (s.alive) { nLiving++; lastLiving = s; }
     const h = this.humanStrain;
     if (h >= 0) {
       if (!this.strains[h].alive) {
         // штамм-победитель для журнала — сильнейший из оставшихся
         let w = -1, best = -1;
-        for (const s of living) { const p = this.population(s.id); if (p > best) { best = p; w = s.id; } }
+        for (const s of this.strains) { if (!s.alive) continue; const p = this.population(s.id); if (p > best) { best = p; w = s.id; } }
         this.result = { winner: w, playerWon: false, time: this.time };
-      } else if (living.length === 1) {
+      } else if (nLiving === 1) {
         this.result = { winner: h, playerWon: true, time: this.time };
       }
-    } else if (living.length <= 1) {
-      this.result = { winner: living.length ? living[0].id : -1, playerWon: false, time: this.time };
+    } else if (nLiving <= 1) {
+      this.result = { winner: lastLiving ? lastLiving.id : -1, playerWon: false, time: this.time };
     }
     if (this.result) { this.recordHistory(); this.ev({ type: 'result', ...this.result }); }
   }

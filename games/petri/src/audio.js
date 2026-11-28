@@ -22,7 +22,7 @@ export class Audio {
         this.master.connect(this.comp); this.comp.connect(c.destination);
         this.startAmbient();
       }
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     } catch (e) { this.ctx = null; }
   }
 
@@ -32,10 +32,13 @@ export class Audio {
     const t = this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(t);
     this.master.gain.setTargetAtTime(on ? 0.8 : 0, t, 0.08);
+    // выключенный звук не должен держать аудиоконтекст (батарея): мягко гасим и останавливаем
+    clearTimeout(this.offT);
+    if (!on) this.offT = setTimeout(() => this.suspend(), 400); else this.resume();
   }
 
-  suspend() { try { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); } catch (e) { /* ignore */ } }
-  resume() { try { if (this.ctx && this.enabled && this.ctx.state === 'suspended') this.ctx.resume(); } catch (e) { /* ignore */ } }
+  suspend() { try { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); } catch (e) { /* ignore */ } }
+  resume() { try { if (this.ctx && this.enabled && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); } catch (e) { /* ignore */ } }
 
   ok(key, gap) {
     if (!this.ctx || !this.enabled || this.ctx.state !== 'running') return false;

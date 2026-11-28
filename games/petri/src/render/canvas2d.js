@@ -26,7 +26,8 @@ export class CanvasRenderer {
     const cv = this.colCanvas;
     if (cv.width !== col.gw || cv.height !== col.gh) { cv.width = col.gw; cv.height = col.gh; }
     const ctx = cv.getContext('2d');
-    const img = ctx.createImageData(col.gw, col.gh);
+    if (!this.colImg || this.colImg.width !== col.gw || this.colImg.height !== col.gh) this.colImg = ctx.createImageData(col.gw, col.gh);
+    const img = this.colImg;
     const d = col.data, o = img.data;
     for (let i = 0; i < col.gw * col.gh; i++) {
       let best = -1, bv = -1, sec = -1;
@@ -55,7 +56,7 @@ export class CanvasRenderer {
     const k = view.scale * dpr;
     ctx.setTransform(k, 0, 0, k, (view.ox + scene.tremble.x) * dpr, (view.oy + scene.tremble.y) * dpr);
     const col = scene.colony;
-    if (this.colVersion !== col.version) this.buildColony(col);
+    if (this.colVersion !== col.version || this.colRef !== col) { this.colRef = col; this.buildColony(col); }
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.colCanvas, -5, -5, col.gw * 10, col.gh * 10);
     // облачка лизиса
@@ -163,7 +164,8 @@ export class CanvasRenderer {
       const fc = this.fogCanvas;
       if (fc.width !== col.fw || fc.height !== col.fh) { fc.width = col.fw; fc.height = col.fh; }
       const fctx = fc.getContext('2d');
-      const img = fctx.createImageData(col.fw, col.fh);
+      if (!this.fogImg || this.fogImg.width !== col.fw || this.fogImg.height !== col.fh) this.fogImg = fctx.createImageData(col.fw, col.fh);
+      const img = this.fogImg;
       for (let i = 0; i < col.fw * col.fh; i++) { img.data[i * 4 + 3] = 255 - col.fogBytes[i]; }
       fctx.putImageData(img, 0, 0);
       tctx.globalCompositeOperation = 'destination-in';

@@ -37,13 +37,19 @@ export class Tutorial {
 
   skip() { this.i = this.steps.length; this.finish(); }
 
-  onCommand(cmd) {
-    if (!this.active) return;
+  // шаги засчитываются по событиям ядра — только то, что действительно произошло
+  onSimEvent(e, P) {
+    if (!this.active || e.strain !== P) return;
     const s = this.step;
-    if (s === 'swipe' && cmd.type === 'send') this.next();
-    else if (s === 'grow' && cmd.type === 'upgrade') this.next();
-    else if (s === 'chain' && cmd.type === 'send' && cmd.from.length >= 2) this.next();
-    else if (s === 'ability' && cmd.type === 'ability') this.next();
+    if (s === 'swipe' && e.type === 'send') this.next();
+    else if (s === 'grow' && e.type === 'upgradeStart') this.next();
+    else if (s === 'ability' && e.type === 'ability') this.next();
+    else if (s === 'chain' && e.type === 'send') {
+      // цепь: две и более клеток выпустили к одной цели в пределах кадра
+      const now = this.t;
+      if (this.lastSend && this.lastSend.to === e.to && this.lastSend.cell !== e.cell && now - this.lastSend.t < 0.05) this.next();
+      this.lastSend = { to: e.to, cell: e.cell, t: now };
+    }
   }
   onFraction() { if (this.active && this.step === 'fraction') this.next(); }
 
@@ -54,8 +60,9 @@ export class Tutorial {
       this.text = text;
       if (!text) { el.classList.remove('on'); return; }
       el.innerHTML = `${text}<br><span class="skip">пропустить обучение</span>`;
-      el.querySelector('.skip').addEventListener('pointerdown', (e) => { e.stopPropagation(); this.skip(); });
-      requestAnimationFrame(() => el.classList.add('on'));
+      el.querySelector('.skip').addEventListener('pointerdown', (e) => e.stopPropagation());
+      el.querySelector('.skip').addEventListener('click', (e) => { e.stopPropagation(); this.skip(); });
+      requestAnimationFrame(() => { if (this.text === text) el.classList.add('on'); });
     }
     if (text && x != null) {
       const v = this.app.view;

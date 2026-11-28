@@ -159,7 +159,8 @@ export class CellBody {
   buildOutline() {
     const N = this.N, M = this.M, pts = this.pts, nrm = this.nrm;
     const R = this.R;
-    const px = new Float32Array(N), py = new Float32Array(N);
+    if (!this.tmpX || this.tmpX.length !== N) { this.tmpX = new Float32Array(N); this.tmpY = new Float32Array(N); }
+    const px = this.tmpX, py = this.tmpY;
     for (let i = 0; i < N; i++) {
       const a = this.nodeAng[i];
       const r = R * this.restShape(a) + this.u[i] + this.podShape(a);

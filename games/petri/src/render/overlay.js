@@ -9,7 +9,13 @@ export const SANS = '"IBM Plex Sans", system-ui, "Roboto", sans-serif';
 // пружина для анимаций интерфейса
 export class Spring {
   constructor(v = 0, k = 170, c = 22) { this.v = v; this.t = v; this.vel = 0; this.k = k; this.c = c; }
-  step(dt) { this.vel += (this.k * (this.t - this.v) - this.c * this.vel) * dt; this.v += this.vel * dt; return this.v; }
+  // полунеявный Эйлер с подшагами ≤ 1/120 с: устойчиво при любом FPS
+  step(dt) {
+    const n = Math.min(24, Math.max(1, Math.ceil(dt * 120))), h = dt / n;
+    for (let i = 0; i < n; i++) { this.vel += (this.k * (this.t - this.v) - this.c * this.vel) * h; this.v += this.vel * h; }
+    if (!Number.isFinite(this.v) || !Number.isFinite(this.vel)) this.snap(this.t);
+    return this.v;
+  }
   snap(v) { this.v = this.t = v; this.vel = 0; }
 }
 
@@ -111,7 +117,7 @@ export class Overlay {
       const lx = x + rr * 0.72 + 4, ly = y + rr * 0.72 + 5;
       ctx.fillText(txt, lx, ly);
       // прогресс роста/специализации — тонкая дуга
-      if (c.upgrading) {
+      if (c.upgrading && vis) {
         const p = 1 - c.upgrading.t / c.upgrading.total;
         ctx.globalAlpha = 0.55;
         ctx.strokeStyle = CSS.ink; ctx.lineWidth = 1;
@@ -186,18 +192,16 @@ export class Overlay {
     const b = app.scene.bodies[r.cell];
     const cx = v.sx(c.x), cy = v.sy(c.y);
     const n = r.items.length;
-    const R = Math.max(b.R * v.scale + 52, 74);
+    const W = 104, H = 54, GAP = 8;
+    const off = b.R * v.scale + 24 + H / 2;
     const out = [];
-    // дуга сверху (или снизу у верхнего края)
-    const up = cy - R - 40 > v.oy;
-    const base = up ? -Math.PI / 2 : Math.PI / 2;
-    const spread = n === 1 ? 0 : 0.95;
-    for (let i = 0; i < n; i++) {
-      const a = base + (n === 1 ? 0 : (i / (n - 1) - 0.5) * 2 * spread);
-      let x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R;
-      x = Math.max(56, Math.min(v.cssW - 56, x));
-      out.push({ x, y, w: 104, h: 54, item: r.items[i], a });
-    }
+    // пункты — ряд над клеткой (или под ней у верхнего края); ряд целиком сдвигается в экран, не перекрываясь
+    const up = cy - off - H / 2 > v.oy;
+    const y = up ? cy - off : cy + off;
+    const rowW = n * W + (n - 1) * GAP;
+    let x0 = cx - rowW / 2;
+    x0 = Math.max(8, Math.min(v.cssW - 8 - rowW, x0));
+    for (let i = 0; i < n; i++) out.push({ x: x0 + W / 2 + i * (W + GAP), y, w: W, h: H, item: r.items[i] });
     return out;
   }
 
@@ -210,6 +214,9 @@ export class Overlay {
     const v = app.view;
     const c = app.sim.cells[r.cell];
     const b = app.scene.bodies[r.cell];
+    if (!c || !b) { this.radial = null; return; }
+    // клетку захватили, пока меню открыто — закрываем
+    if (c.owner !== app.player && !r.closing) this.closeRadial();
     const cx = v.sx(c.x), cy = v.sy(c.y);
     const lay = this.radialLayout(app);
     ctx.save();
@@ -250,10 +257,14 @@ export class Overlay {
 
   hitRadial(app, px, py) {
     if (!this.radial || this.radial.closing) return undefined;
+    let best = null, bd = Infinity;
     for (const L of this.radialLayout(app)) {
-      if (Math.abs(px - L.x) <= L.w / 2 + 4 && Math.abs(py - L.y) <= L.h / 2 + 4) return L.item;
+      if (Math.abs(px - L.x) <= L.w / 2 + 4 && Math.abs(py - L.y) <= L.h / 2 + 4) {
+        const d = Math.hypot(px - L.x, py - L.y);
+        if (d < bd) { bd = d; best = L.item; }
+      }
     }
-    return null;
+    return best;
   }
 
   drawScale(app) {

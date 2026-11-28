@@ -13,7 +13,7 @@ export class Input {
     el.addEventListener('pointerdown', (e) => this.onDown(e));
     el.addEventListener('pointermove', (e) => this.onMove(e));
     el.addEventListener('pointerup', (e) => this.onUp(e));
-    el.addEventListener('pointercancel', () => this.reset());
+    el.addEventListener('pointercancel', (e) => { if (e.pointerId === this.pid) this.reset(); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('keydown', (e) => this.onKey(e));
   }
@@ -80,17 +80,17 @@ export class Input {
   onMove(e) {
     const app = this.app;
     const p = this.pos(e);
-    this.hover = p;
+    if (this.pid === null || this.pid === e.pointerId) this.hover = p;
     if (this.pid !== e.pointerId || !this.down) return;
     this.pointer = p;
     if (Math.hypot(p.x - this.down.x, p.y - this.down.y) > 12) this.down.moved = true;
     if (!this.chain.length) return;
     const c = this.cellAt(p.x, p.y);
     if (c && c.owner === app.player && !this.chain.includes(c.id) && this.down.moved) {
-      // добавляем в цепь, только если палец уже над мембраной (а не просто рядом)
+      // в цепь — ближайшая своя клетка в радиусе касания ≥ 40 px
       const v = app.view, b = app.scene.bodies[c.id];
       const d = Math.hypot(v.sx(c.x) - p.x, v.sy(c.y) - p.y);
-      if (d < Math.max(28, b.R * v.scale + 10)) {
+      if (d < Math.max(40, b.R * v.scale + 12)) {
         this.chain.push(c.id);
         b.impulse(Math.atan2(v.wy(p.y) - b.y, v.wx(p.x) - b.x), -18, 0.4);
         app.haptic(6);

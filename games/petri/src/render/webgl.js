@@ -303,6 +303,7 @@ export class WebGLRenderer {
     this.cellData = null;
     this.w = 0; this.h = 0;
     this.q = this.quadFn();
+    this.setQuality(2);
   }
 
   setQuality(level) {
@@ -418,7 +419,8 @@ export class WebGLRenderer {
     const pxU = view.scale * dpr;
     // текстуры поля колоний и тумана
     const col = scene.colony;
-    if (!this.texCol || this.colW !== col.gw || this.colH !== col.gh) {
+    if (!this.texCol || this.colRef !== col || this.colW !== col.gw || this.colH !== col.gh) {
+      this.colRef = col;
       if (this.texCol) gl.deleteTexture(this.texCol);
       this.texCol = texture(gl, col.gw, col.gh, { data: col.data });
       this.colW = col.gw; this.colH = col.gh; this.colVersion = col.version;
@@ -435,12 +437,13 @@ export class WebGLRenderer {
     }
     // ---- фон с колониями: перерисовываем при изменениях поля и ~15 раз в секунду (медленное «дыхание») ----
     this.frameN++;
-    const bgKey = `${col.version}|${view.ox}|${view.oy}|${view.scale}|${rt.w}`;
+    const bk = this.bk || (this.bk = new Float64Array(5));
+    const bgChanged = bk[0] !== col.version || bk[1] !== view.ox || bk[2] !== view.oy || bk[3] !== view.scale || bk[4] !== rt.w || this.bgCol !== col;
     this.skip = this.skip || {};
     const minGap = this.level >= 2 ? 2 : 3;
     const since = this.frameN - (this.bgFrame || 0);
-    if (!this.skip.bg && (!this.bgFrame || (bgKey !== this.bgKey && since >= minGap) || since >= this.bgEvery)) {
-      this.bgKey = bgKey;
+    if (!this.skip.bg && (!this.bgFrame || (bgChanged && since >= minGap) || since >= this.bgEvery)) {
+      bk[0] = col.version; bk[1] = view.ox; bk[2] = view.oy; bk[3] = view.scale; bk[4] = rt.w; this.bgCol = col;
       this.bgFrame = Math.max(1, this.frameN);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.rtBg.fb);
       gl.viewport(0, 0, rt.w, rt.h);
@@ -531,18 +534,18 @@ export class WebGLRenderer {
     gl.uniform3f(P.u.uHaze, 0.94, 0.92, 0.88);
     // линзы капель антибиотика и волны захвата (в uv)
     const uvx = (x) => view.sx(x) / cw, uvy = (y) => 1 - view.sy(y) / ch;
-    const L = scene.drops.slice(-3).reverse();
+    const nd = scene.drops.length;
     for (let i = 0; i < 3; i++) {
-      const d = L[i];
+      const d = i < nd ? scene.drops[nd - 1 - i] : null;
       const loc = P.u['uLens' + i];
       if (!d) { gl.uniform4f(loc, 0, 0, 0.001, 0); continue; }
       const p = Math.min(1, d.t / d.fall);
       const rad = ((60 - 25 * p) * view.scale) / ch;
       gl.uniform4f(loc, uvx(d.x), uvy(d.y), rad, 0.35 + 0.65 * p);
     }
-    const Wv = scene.waves.slice(-3).reverse();
+    const nw = scene.waves.length;
     for (let i = 0; i < 3; i++) {
-      const wv = Wv[i];
+      const wv = i < nw ? scene.waves[nw - 1 - i] : null;
       const loc = P.u['uWave' + i];
       if (!wv) { gl.uniform4f(loc, 0, 0, 0, 0); continue; }
       const e = wv.t / 1.4;
@@ -567,13 +570,13 @@ export class WebGLRenderer {
       gl.bufferData(gl.ARRAY_BUFFER, this.cellData.byteLength, gl.DYNAMIC_DRAW);
     }
     const d = this.cellData;
-    const ext = [];
+    const ext = this.ext || (this.ext = new Float32Array(64));
     for (let i = 0; i < bodies.length; i++) {
       const b = bodies[i];
       const c = sim.cells[b.id];
       const capW = c.spec === 'capsule' ? 0.3 : c.upgrading && c.upgrading.kind === 'capsule' ? 0.3 * (1 - c.upgrading.t / c.upgrading.total) : 0;
       const outR = 1 + capW + 0.42;
-      ext.push(outR);
+      ext[i] = outR;
       let o = i * V * stride;
       d[o] = b.x; d[o + 1] = b.y; d[o + 2] = 0; o += 3;
       const pts = b.pts, nrm = b.nrm;

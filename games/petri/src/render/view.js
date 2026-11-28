@@ -14,10 +14,12 @@ function field(cssW, cssH, safeTop = 0, safeBottom = 0) {
   return { top, bottom, left: 8, fw: cssW - 16 - (side ? SIDE_HUD : 0), fh: cssH - top - bottom };
 }
 
+// Высота чашки — всего два варианта (1800 и 1500 для коротких экранов): один и тот же сид даёт
+// одинаковую чашку почти на всех телефонах, а симуляции баланса считаются на тех же 1800.
 export function worldHeightFor(cssW, cssH) {
   const { fw, fh } = field(cssW, cssH);
-  const h = Math.round((1000 * fh) / Math.max(1, fw) / 50) * 50;
-  return Math.max(1300, Math.min(2000, h));
+  const ideal = (1000 * fh) / Math.max(1, fw);
+  return ideal < 1600 ? 1500 : 1800;
 }
 
 export class View {

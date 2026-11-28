@@ -54,10 +54,10 @@ class App {
     this.atlas = buildAtlas();
     const noiseData = makeNoiseData(noise4);
     const forceCanvas = /[?&]canvas\b/.test(location.search);
+    this.noiseData = noiseData;
     this.renderer = forceCanvas ? null : WebGLRenderer.create(this.canvas, this.atlas, noiseData);
-    if (!this.renderer) this.renderer = new CanvasRenderer(this.canvas);
-    this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.ctxLost = true; });
-    this.canvas.addEventListener('webglcontextrestored', () => { this.renderer = WebGLRenderer.create(this.canvas, this.atlas, noiseData) || this.renderer; this.ctxLost = false; this.onResize(); });
+    if (!this.renderer) this.useCanvasFallback(!forceCanvas);
+    this.bindContextEvents();
     this.overlay = new Overlay(this.ovCanvas);
     this.scene = new Scene(this.noise2, this.noise3);
     this.scene.reduced = this.reduced;
@@ -77,6 +77,28 @@ class App {
     this.show('menu');
     this.last = performance.now();
     requestAnimationFrame((t) => this.frame(t));
+  }
+
+  // Canvas 2D на свежем канвасе: если WebGL уже занял старый, getContext('2d') вернул бы null
+  useCanvasFallback(replace) {
+    if (replace) {
+      const c2 = this.canvas.cloneNode(false);
+      this.canvas.replaceWith(c2);
+      this.canvas = c2;
+    }
+    this.renderer = new CanvasRenderer(this.canvas);
+  }
+
+  bindContextEvents() {
+    const cv = this.canvas;
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.ctxLost = true; });
+    cv.addEventListener('webglcontextrestored', () => {
+      const r = WebGLRenderer.create(this.canvas, this.atlas, this.noiseData);
+      if (r) this.renderer = r; else this.useCanvasFallback(true);
+      this.renderer.setQuality(this.quality);
+      this.ctxLost = false;
+      this.onResize();
+    });
   }
 
   onResize() {
@@ -103,7 +125,8 @@ class App {
     document.getElementById('btnSoundMenu').style.display = name === 'menu' ? '' : 'none';
     if (name === 'menu') renderMenu(this);
     if (name === 'campaign') renderCampaign(this);
-    if (name !== 'game') { this.abilityMode = null; this.overlay.closeRadial(); this.input && this.input.reset(); }
+    if (name !== 'game' && name !== 'pause') { this.abilityMode = null; this.overlay.radial = null; this.input && this.input.reset(); }
+    else if (name === 'pause') { this.overlay.closeRadial(); this.input && this.input.reset(); }
   }
 
   toMenu() {
@@ -126,7 +149,8 @@ class App {
     this.resultShown = false;
     this.resultT = 0;
     this.abilityMode = null;
-    this.overlay.closeRadial();
+    this.overlay.radial = null;
+    this.overlay.rings.clear();
     this.overlay.pipette = null;
     if (this.tutorial) this.tutorial.show('');
     this.tutorial = null;
@@ -139,7 +163,7 @@ class App {
     this.newSim({ seed, cells: 15, fog: false, strains: [{ kind: 'ai', personality: p[0], difficulty: 'medium' }, { kind: 'ai', personality: p[1], difficulty: 'medium' }, { kind: 'ai', personality: p[2], difficulty: 'medium' }] }, { player: -1, mode: 'demo', seed });
     this.speed = 1;
     // немного прогреваем, чтобы чашка была уже «живой»
-    for (let i = 0; i < 60 * 14; i++) this.sim.step();
+    for (let i = 0; i < 60 * 6; i++) this.sim.step();
     this.sim.drainEvents();
     this.scene.beforeStep();
   }
@@ -235,7 +259,6 @@ class App {
     if (c.type === 'send' && !Array.isArray(c.from)) c.from = [c.from];
     if (c.type === 'send' && c.fraction == null && c.count == null) c.fraction = this.fraction;
     this.sim.command(c);
-    if (this.tutorial && c.strain === this.player) this.tutorial.onCommand(c);
     return true;
   }
 
@@ -247,6 +270,7 @@ class App {
 
   upgrade(cell, kind) {
     const c = this.sim.cells[cell];
+    if (!c || c.owner !== this.player) { this.overlay.closeRadial(); return; }
     const u = this.sim.canUpgrade(c, kind);
     if (!u.ok) { this.toast(c.upgrading ? 'клетка уже растёт' : `не хватает ${Math.ceil(u.cost - c.garrison)} микробов`); return; }
     this.command({ type: 'upgrade', cell, kind });
@@ -285,6 +309,7 @@ class App {
   onFx(e) {
     const P = this.player;
     if (this.mode === 'demo') return;
+    if (this.tutorial) this.tutorial.onSimEvent(e, P);
     switch (e.type) {
       case 'release': if (e.strain === P) this.audio.bud(); break;
       case 'arrive': if (e.strain === P || this.sim.cells[e.cell].owner === P) this.audio.arrive(e.own); break;
@@ -308,7 +333,7 @@ class App {
     dt = Math.min(dt, 0.1);
     this.trackFps(dt);
     const sim = this.sim;
-    if (!sim || this.ctxLost) return;
+    if (!sim) return;
     const running = this.screen === 'game' || this.screen === 'menu' || this.screen === 'campaign' || this.screen === 'quick' || this.screen === 'journal';
     if (running) {
       const sp = this.mode === 'demo' ? 0.8 : this.speed;
@@ -320,7 +345,7 @@ class App {
       if (evs.length) this.scene.onEvents(evs, (e) => this.onFx(e));
     }
     this.scene.update(this.screen === 'pause' ? dt * 0.15 : dt);
-    this.renderer.render(this.scene, this.view, Math.min(1, this.acc / DT));
+    if (!this.ctxLost) this.renderer.render(this.scene, this.view, Math.min(1, this.acc / DT));
     if (this.tutorial) this.tutorial.update(dt);
     this.overlay.draw(dt, this);
     if (this.screen === 'game' || this.screen === 'pause') updateHUD(this);
@@ -371,7 +396,7 @@ class App {
       if (info.stars > (this.progress.stars[L.n] || 0)) this.progress.stars[L.n] = info.stars;
       if (r.playerWon) {
         const prev = this.progress.best[L.n];
-        if (!prev || r.time < prev) { info.newRecord = !!prev || true; this.progress.best[L.n] = r.time; }
+        if (!prev || r.time < prev) { info.newRecord = true; this.progress.best[L.n] = r.time; }
         info.best = this.progress.best[L.n];
       }
     } else if (this.mode === 'quick' && r.playerWon) {

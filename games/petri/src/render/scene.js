@@ -19,6 +19,14 @@ function srand(seed) {
   };
 }
 
+// таблицы спрайтов по номеру кадра — без склейки строк в горячем цикле
+function spr(S, base, i) {
+  const k = '_' + base;
+  let t = S[k];
+  if (!t) { t = S[k] = []; for (let j = 0; j < 9; j++) t[j] = S[base + j]; }
+  return t[i];
+}
+
 // старение эффектов: удаление перестановкой с концом (без splice), мёртвые — обратно в пул
 function ageArr(arr, life, dt, pool) {
   for (let i = arr.length - 1; i >= 0; i--) {
@@ -288,8 +296,12 @@ export class Scene {
     this.visc += ((this.viscT > 0 ? 1 : 0) - this.visc) * Math.min(1, dt * 1.8);
     // дрожь чашки: пружина
     const T = this.tremble;
-    T.vx += (-170 * T.x - 13 * T.vx) * dt; T.vy += (-170 * T.y - 13 * T.vy) * dt;
-    T.x += T.vx * dt; T.y += T.vy * dt;
+    const tn = Math.min(24, Math.max(1, Math.ceil(dt * 120))), th = dt / tn;
+    for (let i = 0; i < tn; i++) {
+      T.vx += (-170 * T.x - 13 * T.vx) * th; T.vy += (-170 * T.y - 13 * T.vy) * th;
+      T.x += T.vx * th; T.y += T.vy * th;
+    }
+    if (!Number.isFinite(T.x + T.y + T.vx + T.vy)) { T.x = T.y = T.vx = T.vy = 0; }
     for (const d of this.decor) { d.u += d.du * dt; d.v += d.dv * dt; if (d.kind === 'bubble') { d.du += (Math.random() - 0.5) * 0.0004 * dt; d.dv += (Math.random() - 0.5) * 0.0004 * dt; d.du *= 0.999; d.dv *= 0.999; } }
     for (const b of this.bodies) b.buildOutline();
   }
@@ -333,7 +345,7 @@ export class Scene {
           const a = j * 1.57 + b.id + 0.25 * Math.sin(this.time * 0.4 + j);
           const r = b.radiusAt(a) - 1;
           const fr = Math.floor((b.flagPh + j * 2.1) % 8 + 8) % 8;
-          q(S['flag' + fr], b.x + Math.cos(a) * r, b.y + Math.sin(a) * r, a, 1.15, 1.25, col, 0, 1, 0.8, f);
+          q(spr(S, 'flag', fr), b.x + Math.cos(a) * r, b.y + Math.sin(a) * r, a, 1.15, 1.25, col, 0, 1, 0.8, f);
         }
       }
       // реснички хеморецептора: метахрональная волна
@@ -429,7 +441,7 @@ export class Scene {
         for (let k = -2; k <= 2; k++) {
           const bulge = k * R * 0.085;
           const mx = b.x - Math.sin(phi) * bulge, my = b.y + Math.cos(phi) * bulge;
-          for (const sgn of [-1, 1]) {
+          for (let sgn = -1; sgn <= 1; sgn += 2) {
             const x0 = b.x + ax * sgn, y0 = b.y + ay * sgn;
             const L = Math.hypot(mx - x0, my - y0);
             q(S.line, x0, y0, Math.atan2(my - y0, mx - x0), L / 8, 0.32, col, 0, 0.32 * sp * dens, 0, 1);
@@ -442,15 +454,15 @@ export class Scene {
       const nx = b.x + b.nuc.x * R, ny = b.y + b.nuc.y * R;
       const nucCol = tox > 0 ? mixRGB(col, MURK, tox * 0.6) : col;
       const nd = (neutral ? 0.45 : 1) * (1 + tox * 0.3);
-      const spr = S['nucleus' + lvl];
+      const nucSpr = spr(S, 'nucleus', lvl);
       if (m) {
         const p = m.t / m.dur;
         const sep = R * 0.44 * smooth(0.12, 0.42, p) * (1 - smooth(0.62, 0.92, p));
         const sc = ns * (1 - 0.22 * smooth(0.12, 0.42, p) * (1 - smooth(0.62, 0.92, p)));
-        q(spr, nx + Math.cos(phi) * sep, ny + Math.sin(phi) * sep, b.id, sc, sc, nucCol, nd, 0.7 * nd, 0.35, 1);
-        if (sep > 0.5) q(spr, nx - Math.cos(phi) * sep, ny - Math.sin(phi) * sep, b.id + 2, sc, sc, nucCol, nd, 0.7 * nd, 0.35, 1);
+        q(nucSpr, nx + Math.cos(phi) * sep, ny + Math.sin(phi) * sep, b.id, sc, sc, nucCol, nd, 0.7 * nd, 0.35, 1);
+        if (sep > 0.5) q(nucSpr, nx - Math.cos(phi) * sep, ny - Math.sin(phi) * sep, b.id + 2, sc, sc, nucCol, nd, 0.7 * nd, 0.35, 1);
       } else {
-        q(spr, nx, ny, b.id + Math.sin(t * 0.1 + b.id) * 0.2, ns, ns, nucCol, nd, 0.7 * nd, 0.35, 1);
+        q(nucSpr, nx, ny, b.id + Math.sin(t * 0.1 + b.id) * 0.2, ns, ns, nucCol, nd, 0.7 * nd, 0.35, 1);
       }
     }
   }
@@ -473,7 +485,7 @@ export class Scene {
       if (this.pale[i] > 0) col = mixRGB(col, WHITE, this.pale[i] * 0.7);
       const fr = Math.floor((this.ph[i] / TAU) * 8) & 7;
       const dying = s.mdie[i] > 0 ? 0.6 : 1;
-      q(S['microbe' + fr], x, y, this.ang[i], sc, sc, col, 0.95 * dying, 0.85, 0.65, f * easeOut(e));
+      q(spr(S, 'microbe', fr), x, y, this.ang[i], sc, sc, col, 0.95 * dying, 0.85, 0.65, f * easeOut(e));
     }
     for (const g of this.ghosts) {
       const e = Math.max(0, 1 - g.t / 0.6);

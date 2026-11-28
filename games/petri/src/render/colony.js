@@ -21,6 +21,9 @@ export class ColonyField {
     this.version = 0;
     this.full = true;
     this.boxes = [];
+    this.pending = new Uint8Array(64);   // клетки, чьи области ждут пересчёта
+    this.recomputeT = 0;
+    this.ch = new Float64Array(4);
     // туман
     this.fw = Math.ceil(W / 20) + 1;
     this.fh = Math.ceil(H / 20) + 1;
@@ -59,31 +62,41 @@ export class ColonyField {
 
   update(dt) {
     let changed = false;
+    const pend = this.pending;
+    // вес колонии меняется линейно за ~0.7 с (а не бесконечным экспоненциальным хвостом)
     for (let i = 0; i < this.cells.length; i++) {
       const v = this.cells[i];
-      if (Math.abs(v.w - v.wt) > 4) {
-        v.w += (v.wt - v.w) * Math.min(1, dt * 1.6);
-        this.boxes.push(i);
-      } else if (v.w !== v.wt) { v.w = v.wt; this.boxes.push(i); }
+      if (v.w !== v.wt) {
+        const d = v.wt - v.w, st = 16000 * dt;
+        v.w = Math.abs(d) <= st ? v.wt : v.w + Math.sign(d) * st;
+        pend[i] = 1;
+      }
     }
+    for (const id of this.boxes) pend[id] = 1;
+    this.boxes.length = 0;
     for (let i = this.anims.length - 1; i >= 0; i--) {
       const a = this.anims[i];
       a.t += dt;
-      this.boxes.push(a.id);
-      if (a.t >= a.dur) this.anims.splice(i, 1);
+      pend[a.id] = 1;
+      if (a.t >= a.dur) { this.anims[i] = this.anims[this.anims.length - 1]; this.anims.pop(); }
     }
-    if (this.full) { this.compute(0, 0, this.gw - 1, this.gh - 1); this.full = false; this.boxes.length = 0; changed = true; }
-    else if (this.boxes.length) {
-      const seen = new Set();
-      for (const id of this.boxes) {
-        if (seen.has(id)) continue;
-        seen.add(id);
-        const v = this.cells[id];
+    this.recomputeT -= dt;
+    if (this.full) { this.compute(0, 0, this.gw - 1, this.gh - 1); this.full = false; pend.fill(0); changed = true; }
+    else if (this.recomputeT <= 0) {
+      // пересчёт не чаще ~24 раз в секунду; накопленные области объединяем в один прямоугольник
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, any = false;
+      for (let i = 0; i < this.cells.length; i++) {
+        if (!pend[i]) continue;
+        pend[i] = 0; any = true;
+        const v = this.cells[i];
         const r = Math.sqrt(Math.max(v.w, v.wt)) + 30;
-        this.compute(Math.floor((v.x - r) / RES), Math.floor((v.y - r) / RES), Math.ceil((v.x + r) / RES), Math.ceil((v.y + r) / RES));
+        x0 = Math.min(x0, v.x - r); y0 = Math.min(y0, v.y - r); x1 = Math.max(x1, v.x + r); y1 = Math.max(y1, v.y + r);
       }
-      this.boxes.length = 0;
-      changed = true;
+      if (any) {
+        this.compute(Math.floor(x0 / RES), Math.floor(y0 / RES), Math.ceil(x1 / RES), Math.ceil(y1 / RES));
+        changed = true;
+        this.recomputeT = 1 / 24;
+      }
     }
     if (changed) this.version++;
     return changed;
@@ -92,9 +105,10 @@ export class ColonyField {
   compute(x0, y0, x1, y1) {
     x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(this.gw - 1, x1); y1 = Math.min(this.gh - 1, y1);
     const cells = this.cells, n = cells.length;
-    const anim = new Array(n).fill(null);
+    const anim = this.animIdx || (this.animIdx = new Array(64));
+    anim.fill(null);
     for (const a of this.anims) anim[a.id] = a;
-    const ch = [0, 0, 0, 0];
+    const ch = this.ch;
     const d = this.data;
     for (let gy = y0; gy <= y1; gy++) {
       const y = gy * RES;
@@ -148,7 +162,6 @@ export class ColonyField {
     this.fogT -= dt;
     const target = this.fogT <= 0;
     if (target) this.fogT = 0.08;
-    const own = cells.filter((c) => c.owner === strain);
     const k = Math.min(1, dt * 2.4);
     for (let gy = 0; gy < fh; gy++) {
       const y = gy * 20;
@@ -157,7 +170,8 @@ export class ColonyField {
         const i = gy * fw + gx;
         let f = 0;
         if (target || this._fogTarget === undefined) {
-          for (const c of own) {
+          for (const c of cells) {
+            if (c.owner !== strain) continue;
             const R = c.type === 'chemo' ? B.fogChemo : B.fogRadius;
             const dd = Math.hypot(x - c.x, y - c.y);
             const v = 1 - Math.max(0, Math.min(1, (dd - (R - 60)) / 110));

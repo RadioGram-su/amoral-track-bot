@@ -18,14 +18,14 @@ export const LEVELS = [
   L(5, 'Два штамма', 'Два штамма. Токсин замедляет чужой рост.', 16, false, [{ character: 'passive' }, { character: 'passive' }]),
   L(6, 'Туман', 'Вне фокуса — размыто, чужие гарнизоны не видны.', 16, true, [{ character: 'colonizer', diff: 'easy' }]),
   L(7, 'Жгутики', 'Жгутиковые клетки выпускают стайки быстрее.', 18, false, [{ character: 'scavenger', diff: 'easy' }, { character: 'colonizer', diff: 'easy' }]),
-  L(8, 'Хеморецептор', 'Антибиотик против скоплений. Хеморецептор видит дальше.', 18, true, [{ character: 'colonizer', diff: 'medium' }]),
-  L(9, 'Вязкая среда', 'Вязкость тормозит чужие стайки.', 20, false, [{ character: 'colonizer', diff: 'medium' }, { character: 'scavenger', diff: 'easy' }]),
+  L(8, 'Хеморецептор', 'Антибиотик против скоплений. Хеморецептор видит дальше.', 18, true, [{ character: 'colonizer', diff: 'easy' }]),
+  L(9, 'Вязкая среда', 'Вязкость тормозит чужие стайки.', 20, false, [{ character: 'colonizer', diff: 'easy' }]),
   L(10, 'Три штамма', 'Три штамма в тумане. Не дай им объединиться.', 20, true, [{ character: 'scavenger', diff: 'easy' }, { character: 'passive' }, { character: 'passive' }]),
   L(11, 'Глубокий фокус', 'Два лёгких штамма в тумане.', 20, true, [{ character: 'scavenger', diff: 'easy' }, { character: 'colonizer', diff: 'easy' }]),
   L(12, 'Прокрашивание', 'Захваты меняют цвета колоний.', 22, true, [{ character: 'scavenger', diff: 'medium' }, { character: 'colonizer', diff: 'medium' }]),
   L(13, 'Сложная среда', 'Хищник против колонизатора в тумане.', 22, true, [{ character: 'predator', diff: 'medium' }, { character: 'colonizer', diff: 'medium' }]),
   L(14, 'Ночная смена', 'Туман и два средних штамма.', 24, true, [{ character: 'colonizer', diff: 'medium' }, { character: 'scavenger', diff: 'easy' }]),
-  L(15, 'Финальный препарат', 'Три штамма в тумане. Удачи.', 24, true, [{ character: 'predator', diff: 'medium' }, { character: 'scavenger', diff: 'medium' }, { character: 'colonizer', diff: 'easy' }]),
+  L(15, 'Финальный препарат', 'Три штамма в тумане. Удачи.', 24, true, [{ character: 'predator', diff: 'medium' }, { character: 'scavenger', diff: 'easy' }, { character: 'passive' }]),
 ];
 
 export const LEVEL_COUNT = LEVELS.length;

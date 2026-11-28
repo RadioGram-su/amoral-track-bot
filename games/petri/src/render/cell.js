@@ -243,7 +243,8 @@ export class CellView {
       this.tox.alpha = 0.75 * this.toxin;
     }
     // Заливка: нейтральные — бледнее
-    const baseAlpha = owner >= 0 ? 1 : 0.75;
+    const baseAlpha = owner >= 0 ? 1 : 0.62;
+    this.outline.alpha = owner >= 0 ? 1 : 0.78;
     this.fill.alpha = baseAlpha;
     dyeFan.visible = dyeOn;
     if (dyeOn) {
@@ -313,7 +314,8 @@ export class CellView {
     const cx = Math.cos(ax), cy = Math.sin(ax);
     const n0 = this.nuc[0], n1 = this.nuc[1];
     n0.position.set(wob + cx * sep, wob * 0.6 + cy * sep); n0.scale.set(ns * (1 - 0.25 * nucSplit)); n0.tint = nTint;
-    n0.alpha = 0.92 - 0.35 * frozen;
+    const quiet = S.owner < 0 ? 0.6 : 1;     // нейтральные клетки тише окрашенных
+    n0.alpha = (0.92 - 0.35 * frozen) * quiet;
     n1.visible = nucSplit > 0.02;
     n1.position.set(wob - cx * sep, wob * 0.6 - cy * sep); n1.scale.set(ns * (1 - 0.25 * nucSplit)); n1.tint = nTint; n1.alpha = n0.alpha;
     // органеллы (циклоз по кругу)
@@ -328,7 +330,7 @@ export class CellView {
       g.s.position.set(Math.cos(g.ang) * rr * (1 + 0.15 * mitK * Math.cos(2 * (g.ang - ax))), Math.sin(g.ang) * rr * (1 - 0.1 * mitK));
       const sc = R / 45 * 0.34 * g.sc * (g.kind === 1 ? 1.35 : 1);
       g.s.scale.set(sc); g.s.rotation = g.ang * 0.5; g.s.tint = g.kind === 1 ? 0xffffff : lt;
-      g.s.alpha = 0.78 * (1 - 0.3 * frozen);
+      g.s.alpha = 0.78 * (1 - 0.3 * frozen) * (S.owner < 0 ? 0.62 : 1);
     }
     // микробы-гарнизон
     const want = Math.min(SPECK_MAX, Math.round((S.garrison / Math.max(1, S.cap)) * SPECK_MAX * 1.15 + (S.garrison > 0 ? 1 : 0)));

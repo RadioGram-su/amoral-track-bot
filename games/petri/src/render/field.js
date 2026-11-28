@@ -36,7 +36,7 @@ export class ColonyField {
     this.owner = []; this.dye = [];
     this.n = 0;
     this.dirty = true; this.rebuildT = 0; this.drawT = 0;
-    this.cellsRef = null;
+    this.lines = []; this.linesVersion = 0; this.linesDirty = true;
   }
 
   // Инициализация по состоянию симуляции
@@ -60,9 +60,61 @@ export class ColonyField {
     this.dirty = true;
   }
 
+  // power diagram с запоминанием второй по близости клетки и расстояния до границы территории
   _rebuildDiagram() {
-    for (let i = 0; i < this.n; i++) { this.xs[i] = this.cx[i]; this.ys[i] = this.cy[i]; this.ws[i] = this.dispW[i]; }
-    buildDiagram(this.diag, this.xs, this.ys, this.ws, this.n);
+    const n = this.n, { nx, ny, owner } = this.diag;
+    for (let i = 0; i < n; i++) { this.xs[i] = this.cx[i]; this.ys[i] = this.cy[i]; this.ws[i] = this.dispW[i]; }
+    const xs = this.xs, ys = this.ys, ws = this.ws;
+    if (!this.second) { this.second = new Uint8Array(nx * ny); this.bdist = new Float32Array(nx * ny); }
+    const second = this.second, bdist = this.bdist;
+    for (let j = 0; j < ny; j++) {
+      const py = (j + 0.5) * RES;
+      for (let i = 0; i < nx; i++) {
+        const px = (i + 0.5) * RES;
+        let b1 = 0, d1 = Infinity, b2 = 0, d2 = Infinity;
+        for (let c = 0; c < n; c++) {
+          const dx = px - xs[c], dy = py - ys[c];
+          const d = dx * dx + dy * dy - ws[c];
+          if (d < d1) { d2 = d1; b2 = b1; d1 = d; b1 = c; } else if (d < d2) { d2 = d; b2 = c; }
+        }
+        const p = j * nx + i;
+        owner[p] = b1; second[p] = b2;
+        const dd = Math.hypot(xs[b1] - xs[b2], ys[b1] - ys[b2]) || 1;
+        bdist[p] = (d2 - d1) / (2 * dd);
+      }
+    }
+    this.linesDirty = true;
+  }
+
+  // Линия демаркации: радикальная ось между территориями враждующих колоний, тонкая и чуть дрожащая
+  buildLines() {
+    this.linesDirty = false;
+    const out = [];
+    const n = this.n, own = this.diag.owner, { nx, ny } = this.diag;
+    const at = (x, y) => { const i = Math.max(0, Math.min(nx - 1, (x / RES) | 0)), j = Math.max(0, Math.min(ny - 1, (y / RES) | 0)); return own[j * nx + i]; };
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) {
+      const sa = this.owner[a], sb = this.owner[b];
+      if (sa < 0 || sb < 0 || sa === sb) continue;
+      const dx = this.cx[b] - this.cx[a], dy = this.cy[b] - this.cy[a], d = Math.hypot(dx, dy);
+      if (d > this.reach[a] + this.reach[b]) continue;
+      const nxv = dx / d, nyv = dy / d;
+      const t = (d * d + this.dispW[a] - this.dispW[b]) / (2 * d);
+      const mx = this.cx[a] + nxv * t, my = this.cy[a] + nyv * t;
+      const ux = -nyv, uy = nxv;
+      let cur = null;
+      for (let s = -420; s <= 420; s += 9) {
+        const x = mx + ux * s, y = my + uy * s;
+        let ok = x > 4 && x < WORLD_W - 4 && y > 4 && y < WORLD_H - 4;
+        if (ok) ok = at(x - nxv * 5, y - nyv * 5) === a && at(x + nxv * 5, y + nyv * 5) === b;
+        if (ok) ok = Math.hypot(x - this.cx[a], y - this.cy[a]) < this.reach[a] * 0.92 && Math.hypot(x - this.cx[b], y - this.cy[b]) < this.reach[b] * 0.92;
+        if (!ok) { cur = null; continue; }
+        const w = 3.2 * Math.sin(s * 0.040 + a * 1.7) + 1.6 * Math.sin(s * 0.093 + b * 2.3);
+        if (!cur) { cur = []; out.push(cur); }
+        cur.push(x + nxv * w, y + nyv * w);
+      }
+    }
+    this.lines = out.filter((l) => l.length >= 6);
+    this.linesVersion = (this.linesVersion || 0) + 1;
   }
 
   update(dt) {
@@ -125,7 +177,14 @@ export class ColonyField {
         const rr = this.reach[c] * (0.80 + 0.40 * this.noiseB[p]);
         let f = (rr - d) / (rr * 0.5);
         f = f < 0 ? 0 : f > 1 ? 1 : f;
-        const fe = f * f * (3 - 2 * f);
+        let fe = f * f * (3 - 2 * f);
+        // у границы с нейтральной территорией плёнка истончается (иначе виден прямой край многоугольника)
+        const sc2 = this.second[p];
+        if (this.owner[sc2] < 0) {
+          let k = this.bdist[p] / (22 + 22 * this.noiseB[p]);
+          k = k < 0 ? 0 : k > 1 ? 1 : k;
+          fe *= k * k * (3 - 2 * k);
+        }
         ff[p] = fe;
         const near = Math.exp(-(d * d) / (rr * rr * 0.28));
         const a = (0.10 + 0.07 * this.noiseA[p] + 0.15 * near) * fe;
@@ -133,21 +192,6 @@ export class ColonyField {
         data[o] = col[0]; data[o + 1] = col[1]; data[o + 2] = col[2];
         data[o + 3] = Math.min(255, a * 255);
       }
-    }
-    // тонкая линия демаркации между враждующими колониями
-    for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
-      const p = j * nx + i, s = L[p];
-      if (s < 0 || ff[p] < 0.12) continue;
-      let q = -1;
-      if (L[p - 1] >= 0 && L[p - 1] !== s && ff[p - 1] > 0.12) q = p - 1;
-      else if (L[p + 1] >= 0 && L[p + 1] !== s && ff[p + 1] > 0.12) q = p + 1;
-      else if (L[p - nx] >= 0 && L[p - nx] !== s && ff[p - nx] > 0.12) q = p - nx;
-      else if (L[p + nx] >= 0 && L[p + nx] !== s && ff[p + nx] > 0.12) q = p + nx;
-      if (q < 0) continue;
-      const k = Math.min(ff[p], ff[q]);
-      const o = p * 4;
-      data[o] = data[o] * 0.4 + 35 * 0.6; data[o + 1] = data[o + 1] * 0.4 + 32 * 0.6; data[o + 2] = data[o + 2] * 0.4 + 28 * 0.6;
-      data[o + 3] = Math.min(255, data[o + 3] + 70 * k);
     }
     // «мокрый» фронт краски — чуть плотнее
     for (let c = 0; c < this.n; c++) {
@@ -167,6 +211,7 @@ export class ColonyField {
       }
     }
     this.ctx.putImageData(this.img, 0, 0);
+    if (this.linesDirty) this.buildLines();
     this.dirty = false;
     this.texDirty = true;
   }

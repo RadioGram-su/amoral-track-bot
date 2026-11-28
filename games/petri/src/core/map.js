@@ -3,7 +3,8 @@
 import { Rng, toSeed } from './rng.js';
 import { WORLD_W, WORLD_H, MIN_CELL_DIST, MAP_SIZES, TYPE_ORDER } from './balance.js';
 
-const MARGIN = 78;
+const MARGIN = 78;       // по X
+const MARGIN_Y = 138;    // по Y: место под подписи гарнизона и подсказки, симметрично сверху и снизу
 const CX = WORLD_W / 2, CY = WORLD_H / 2;
 
 function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
@@ -16,11 +17,11 @@ function countFor(size, rng) {
 
 // Best-candidate: из K кандидатов берём самый удалённый от уже поставленных (≥ MIN_CELL_DIST)
 // угол с масштабной шкалой («10 мкм») остаётся свободным; для симметричных чашек — и зеркальный угол
-const inCorner = (p, sym) => (p.x > 700 && p.y > 1590) || (sym && p.x < 300 && p.y < 210);
+const inCorner = (p, sym) => (p.x > 720 && p.y > 1530) || (sym && p.x < 280 && p.y < 270);
 function bestCandidate(rng, pts, ok, K = 28, sym = false) {
   let best = null, bd = -1;
   for (let k = 0; k < K; k++) {
-    const p = { x: rng.range(MARGIN, WORLD_W - MARGIN), y: rng.range(MARGIN, WORLD_H - MARGIN) };
+    const p = { x: rng.range(MARGIN, WORLD_W - MARGIN), y: rng.range(MARGIN_Y, WORLD_H - MARGIN_Y) };
     if (inCorner(p, sym)) continue;
     if (ok && !ok(p)) continue;
     let md = Infinity;

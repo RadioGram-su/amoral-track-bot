@@ -8,7 +8,8 @@ import { PAL } from '../render/textures.js';
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const STAR = '<svg class="star %c" viewBox="0 0 14 14"><path d="M7 1.2l1.7 3.9 4.2.4-3.2 2.8 1 4.1L7 10.1 3.3 12.4l1-4.1L1.1 5.5l4.2-.4z"/></svg>';
+// отметка прохождения — кольцо, как отметки захватов в журнале (не «звёздочка»)
+const STAR = '<svg class="star %c" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4.6"/></svg>';
 const stars = (n, of = 3) => Array.from({ length: of }, (_, i) => STAR.replace('%c', i < n ? 'f' : '')).join('');
 const SND_SVG = '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="wave" d="M15.2 9.2a4 4 0 0 1 0 5.6M17.8 6.8a7.5 7.5 0 0 1 0 10.4"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
 
@@ -43,7 +44,7 @@ export class Ui {
     </section>
     <section class="screen" id="s-campaign"><div class="veil-full"></div><div class="sheet">
       <div class="head"><button class="tbtn hit" data-act="menu">← Меню</button><span class="cap">15 препаратов</span></div>
-      <h2>Кампания</h2><p class="lead">Каталог препаратов. До трёх звёзд за каждый.</p>
+      <h2>Кампания</h2><p class="lead">Каталог препаратов. До трёх отметок за каждый.</p>
       <div class="list" id="clist"></div></div></section>
     <section class="screen" id="s-quick"><div class="veil-full"></div><div class="sheet">
       <div class="head"><button class="tbtn hit" data-act="menu">← Меню</button><span class="cap">быстрый бой</span></div>
@@ -144,7 +145,7 @@ export class Ui {
     const s = this.save;
     const cleared = Object.keys(s.cleared).length;
     const total = Object.values(s.cleared).reduce((a, c) => a + c.stars, 0);
-    $('#menu-meta').textContent = cleared ? `изучено ${cleared}/15 · звёзд ${total}/45` : 'объектив 40× · офлайн';
+    $('#menu-meta').textContent = cleared ? `изучено ${cleared}/15 · отметок ${total}/45` : 'работает без сети';
   }
 
   _campaignList() {
@@ -153,7 +154,7 @@ export class Ui {
     el.innerHTML = LEVELS.map((L) => {
       const c = this.save.cleared[L.n];
       const lock = L.n > up;
-      return `<button class="row hit${lock ? ' lock' : ''}" data-act="${lock ? '' : 'level'}" data-n="${L.n}"><span class="n">${String(L.n).padStart(2, '0')}</span>
+      return `<button class="row hit${lock ? ' lock' : ''}${L.n === up && !c ? ' cur' : ''}" data-act="${lock ? '' : 'level'}" data-n="${L.n}"><span class="n">${String(L.n).padStart(2, '0')}</span>
         <span class="nm">${L.name}<span class="nt">${L.note}${L.fog ? ' · туман' : ''}</span></span>
         <span class="st">${c ? fmt(c.best) + ' ' : ''}${stars(c ? c.stars : 0)}</span></button>`;
     }).join('');
@@ -240,11 +241,11 @@ export class Ui {
       }
     } else items.push({ id: null, l1: ['', 'Фагоцит', 'Капсула', 'Симбионт'][cell.spec], l2: 'уровень 3', ok: false });
     const W = window.innerWidth, H = window.innerHeight;
-    const r0 = Math.max(36, sr + 8), r1 = r0 + 60;
+    const r0 = Math.max(34, sr + 8), r1 = r0 + 50;
     // центр направления — к центру экрана
     const toC = Math.atan2(H / 2 - sy, W / 2 - sx);
     const n = items.length;
-    const span = n === 1 ? 150 : 66, gap = 4;
+    const span = n === 1 ? 118 : 66, gap = 4;
     const total = n * span + (n - 1) * gap;
     const start = (toC * 180) / Math.PI - total / 2;
     const size = (r1 + 70) * 2;
@@ -295,6 +296,7 @@ export class Ui {
       <dl class="kv"><dt>Время</dt><dd>${fmt(o.time)}</dd><dt>Захватов</dt><dd>${caps}</dd>
         ${info.mode === 'campaign' ? `<dt>Оценка</dt><dd class="stars">${stars(info.stars)}</dd>` : `<dt>Сложность</dt><dd>${DIFFICULTY[info.difficulty]?.name || ''}</dd>`}</dl>
       <figure>${graph}<figcaption>Рис. 1. Рост популяций штаммов во времени; кольца на оси — захваты клеток.</figcaption><div class="leg">${legend}</div></figure>
+      <table class="tb"><thead><tr><th>Штамм</th><th>клеток</th><th>захватов</th><th>потерь</th></tr></thead><tbody>${strains.map((s) => `<tr><td><i style="border-color:${PAL.strain[s.id]}"></i>${STRAIN_NAMES[s.id]}</td><td>${s.cellCount}</td><td>${s.captures}</td><td>${s.losses}</td></tr>`).join('')}</tbody></table>
       ${info.hint ? `<p class="win" style="margin:6px 0 0">${esc(info.hint)}</p>` : ''}
       <div class="acts">${win && info.hasNext ? '<button class="tbtn hit" data-act="next">Дальше →</button>' : '<button class="tbtn hit" data-act="restart">Заново</button>'}
         ${win && info.hasNext ? '<button class="tbtn hit" data-act="restart">Заново</button>' : '<button class="tbtn hit" data-act="menu">В меню</button>'}

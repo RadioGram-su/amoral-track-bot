@@ -76,9 +76,11 @@ export class Canvas2DRenderer {
   _relayout(instant) {
     const portrait = this.H >= this.W;
     const top = this.menuLayout ? 0 : (portrait ? 54 : 8), bot = this.menuLayout ? 0 : (portrait ? 100 : 8);
-    const availH = this.H - top - bot;
-    const s = Math.min(this.W / WORLD_W, availH / WORLD_H) * (this.menuLayout ? 0.97 : 1);
-    this.tgt = { s, ox: (this.W - WORLD_W * s) / 2, oy: top + (availH - WORLD_H * s) / 2 };
+    const side = !this.menuLayout && !portrait && this.H < 560;
+    const left = side ? 70 : 0, right = side ? 222 : 0;
+    const availH = this.H - top - bot, availW = this.W - left - right;
+    const s = Math.min(availW / WORLD_W, availH / WORLD_H) * (this.menuLayout ? 0.97 : 1);
+    this.tgt = { s, ox: left + (availW - WORLD_W * s) / 2, oy: top + (availH - WORLD_H * s) / 2 };
     if (instant || this.s === undefined) { this.s = s; this.ox = this.tgt.ox; this.oy = this.tgt.oy; }
   }
   setMenuLayout(on) { if (this.menuLayout === on) return; this.menuLayout = on; this._relayout(false); }
@@ -158,6 +160,10 @@ export class Canvas2DRenderer {
     g.beginPath(); g.roundRect ? g.roundRect(-8 * px, -8 * px, WORLD_W + 16 * px, WORLD_H + 16 * px, 10 * px) : g.rect(-8 * px, -8 * px, WORLD_W + 16 * px, WORLD_H + 16 * px);
     g.fillStyle = 'rgba(255,252,245,0.16)'; g.fill(); g.lineWidth = 1.1 * px; g.strokeStyle = 'rgba(35,32,28,0.22)'; g.stroke();
     // колонии
+    for (const l of this.field.lines) {
+      g.beginPath(); g.moveTo(l[0], l[1]); for (let i = 2; i < l.length; i += 2) g.lineTo(l[i], l[i + 1]);
+      g.lineWidth = 1.1 * px; g.strokeStyle = 'rgba(35,32,28,0.4)'; g.stroke();
+    }
     g.imageSmoothingEnabled = true;
     g.globalAlpha = 0.96;
     g.drawImage(this.field.canvas, 0, 0, this.field.nx * this.field.scale, this.field.ny * this.field.scale);

@@ -5,7 +5,7 @@ export const PAL = {
   bg0: '#f3eee5', bg1: '#e2dacb',
   ink: '#23201c', ink2: '#6f6a60',
   // красители: метиленовый синий, эозин, сафранин, малахитовый зелёный
-  strain: ['#2d5f9e', '#cc4a76', '#cc6a2a', '#2e8a68'],
+  strain: ['#2d5f9e', '#d4557f', '#bd5a1f', '#24805a'],
   neutral: '#7d8577',
 };
 export const FONT_SANS = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -36,7 +36,7 @@ export function makeBodyTexture() {
   grad.addColorStop(0.45, 'rgba(255,255,255,0.22)');
   grad.addColorStop(0.72, 'rgba(255,255,255,0.36)');
   grad.addColorStop(0.90, 'rgba(255,255,255,0.62)');
-  grad.addColorStop(0.985, 'rgba(255,255,255,0.82)');
+  grad.addColorStop(0.985, 'rgba(255,255,255,0.70)');
   grad.addColorStop(1.00, 'rgba(255,255,255,0.0)');
   g.fillStyle = grad; g.fillRect(0, 0, S, S);
   // неравномерное прокрашивание: мягкие пятна

@@ -33,11 +33,10 @@ void main(){
   vec2 uv = vTextureCoord;
   vec2 c = uv - 0.5;
   float asp = uInputSize.x / uInputSize.y;
-  vec2 ca = c * vec2(asp, 1.0);
   // рябь вязкой среды
   uv += vec2(sin(uv.y * 34.0 + uTime * 1.2), cos(uv.x * 26.0 + uTime * 0.9)) * uVisc * uInputSize.zw * 2.2;
-  float r = length(ca) / length(vec2(asp, 1.0) * 0.5);
-  float t = r * r;
+  float r = length(c) * 1.4142;       // по осям экрана, углы = 1
+  float t = r * r * r;
   vec2 dir = c / max(length(c), 1e-4);
   vec2 off = dir * uAber * t * uInputSize.zw;
   vec4 g = texture(uTexture, uv);
@@ -54,7 +53,7 @@ void main(){
   }
   // мягкая виньетка окуляра — тёплая тень к краям
   float v = smoothstep(0.34, 1.05, r);
-  col *= mix(vec3(1.0), vec3(0.80, 0.77, 0.70), v * uVig);
+  col *= mix(vec3(1.0), vec3(0.93, 0.91, 0.87), v * uVig);
   finalColor = vec4(col, g.a);
 }`;
 
@@ -65,7 +64,7 @@ export function makeLensFilter() {
       lensUniforms: {
         uTime: { value: 0, type: 'f32' },
         uAber: { value: 1.6, type: 'f32' },
-        uVig: { value: 0.8, type: 'f32' },
+        uVig: { value: 0.55, type: 'f32' },
         uBlur: { value: 0.4, type: 'f32' },
         uVisc: { value: 0, type: 'f32' },
         uQ: { value: 1, type: 'f32' },

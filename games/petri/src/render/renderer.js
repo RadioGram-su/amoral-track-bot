@@ -25,7 +25,7 @@ export class PixiRenderer {
   constructor() {
     this.kind = 'webgl';
     this.W = 390; this.H = 844; this.dpr = 1;
-    this.layout = { top: 52, bottom: 96 };
+    this.layout = { top: 52, bottom: 96, left: 0, right: 0 };
     this.s = 0.38; this.ox = 0; this.oy = 0;
     this.shake = { x: 0, y: 0, vx: 0, vy: 0 };
     this.t = 0;
@@ -136,6 +136,7 @@ export class PixiRenderer {
     this.glassLayer = new Container();
     this.worldF.addChild(this.fieldSprite, this.dyeLayer, this.microLayer, this.cellLayer, this.fxLayer, this.glassLayer);
     this.symLayer = new Graphics(); this.cellLayer.addChild(this.symLayer);
+    this.lineGfx = new Graphics(); this.dyeLayer.addChild(this.lineGfx); this.lineVer = -1;
     this.labelLayer = new Container();
     this.uiLayer = new Graphics();
     this.ownMicroLayer = new Container();
@@ -168,9 +169,11 @@ export class PixiRenderer {
 
   _computeLayout() {
     const portrait = this.H >= this.W;
+    this.layout.left = 0; this.layout.right = 0;
     if (this.menuLayout) { this.layout.top = 0; this.layout.bottom = 0; return; }
     this.layout.top = portrait ? 54 : 8;
     this.layout.bottom = portrait ? 100 : 8;
+    if (!portrait && this.H < 560) { this.layout.left = 70; this.layout.right = 222; }
   }
   setMenuLayout(on) {
     if (this.menuLayout === on) return;
@@ -181,8 +184,9 @@ export class PixiRenderer {
     this._computeLayout();
     const w = this.W, h = this.H;
     const availH = h - this.layout.top - this.layout.bottom;
-    const s = Math.min(w / WORLD_W, availH / WORLD_H) * (this.menuLayout ? 0.97 : 1);
-    this.tgt = { s, ox: (w - WORLD_W * s) / 2, oy: this.layout.top + (availH - WORLD_H * s) / 2 };
+    const availW = w - this.layout.left - this.layout.right;
+    const s = Math.min(availW / WORLD_W, availH / WORLD_H) * (this.menuLayout ? 0.97 : 1);
+    this.tgt = { s, ox: this.layout.left + (availW - WORLD_W * s) / 2, oy: this.layout.top + (availH - WORLD_H * s) / 2 };
     if (instant || this.s === undefined) { this.s = s; this.ox = this.tgt.ox; this.oy = this.tgt.oy; if (this.worldRoot) { this.worldRoot.scale.set(s); this._applyShake(); } }
   }
 
@@ -195,7 +199,7 @@ export class PixiRenderer {
     if (this.bg.texture && this.bg.texture !== Texture.EMPTY && this.bg._own) this.bg.texture.destroy(true);
     this.bg.texture = texFrom(bgc); this.bg._own = true;
     this.bg.width = w; this.bg.height = h;
-    this.lens.resources.lensUniforms.uniforms.uAber = clamp(1.1 + 0.5 * dpr, 1.2, 2.2);
+    this.lens.resources.lensUniforms.uniforms.uAber = clamp(0.55 + 0.2 * dpr, 0.7, 1.0);
   }
 
   // Покровное стекло: тонкая рамка, двойная линия кромки и мягкая тень преломления
@@ -204,7 +208,7 @@ export class PixiRenderer {
     const g = this.cover, px = 1 / this.s;
     g.clear();
     g.roundRect(-8 * px, -8 * px, WORLD_W + 16 * px, WORLD_H + 16 * px, 10 * px);
-    g.fill({ color: 0xfffcf5, alpha: 0.16 });
+    g.fill({ color: 0xfffcf5, alpha: 0.06 });
     g.roundRect(-8 * px, -8 * px, WORLD_W + 16 * px, WORLD_H + 16 * px, 10 * px);
     g.stroke({ width: 1.1 * px, color: 0x23201c, alpha: 0.22 });
     g.roundRect(-5.2 * px, -5.2 * px, WORLD_W + 10.4 * px, WORLD_H + 10.4 * px, 8 * px);
@@ -247,7 +251,9 @@ export class PixiRenderer {
       this.views.push(v);
       // подпись гарнизона: до 3 цифр
       const lc = new Container();
+      const hs2 = [0, 1, 2].map(() => { const s = new Sprite(this.digit['0']); s.anchor.set(0.5); s.tint = 0xf3eee5; s.alpha = 0.75; lc.addChild(s); return s; });
       const ds = [0, 1, 2].map(() => { const s = new Sprite(this.digit['0']); s.anchor.set(0.5); lc.addChild(s); return s; });
+      ds.halos = hs2;
       this.labelLayer.addChild(lc);
       this.labels.push({ c: lc, ds, shown: '', alpha: 0, lx: c.x, ly: c.y });
     });
@@ -454,6 +460,18 @@ export class PixiRenderer {
     // колония
     this.field.update(dt);
     if (this.field.texDirty) { this.fieldTex.source.update(); this.field.texDirty = false; }
+    if (this.lineVer !== this.field.linesVersion || Math.abs((this.lineS || 0) - s) > 0.002) {
+      this.lineVer = this.field.linesVersion; this.lineS = s;
+      const g = this.lineGfx; g.clear();
+      for (const l of this.field.lines) {
+        g.moveTo(l[0], l[1]); for (let i = 2; i < l.length; i += 2) g.lineTo(l[i], l[i + 1]);
+      }
+      g.stroke({ width: 3.2 * px, color: 0xfffaf0, alpha: 0.35, cap: 'round', join: 'round' });
+      for (const l of this.field.lines) {
+        g.moveTo(l[0], l[1]); for (let i = 2; i < l.length; i += 2) g.lineTo(l[i], l[i + 1]);
+      }
+      g.stroke({ width: 1.1 * px, color: 0x23201c, alpha: 0.4, cap: 'round', join: 'round' });
+    }
     this.fieldSprite.alpha = 0.96 + 0.04 * Math.sin(t * 0.7);
     this._updateMask(dt);
 
@@ -499,6 +517,10 @@ export class PixiRenderer {
     }
     // интерфейс на поле
     this._ui(ui, dt, t, px);
+    // под титульным листом поле приглушено: без цифр и с пониженной контрастностью
+    const wantA = this.menuLayout ? 0.5 : 1;
+    this.worldF.alpha += (wantA - this.worldF.alpha) * Math.min(1, dt * 4);
+    this.labelLayer.visible = !this.menuLayout;
     // линза
     const u = this.lens.resources.lensUniforms.uniforms;
     u.uTime = t; u.uBlur = this.quality >= 0.75 ? 0.38 + 0.34 * Math.sin(t * 0.33) : 0;
@@ -519,7 +541,7 @@ export class PixiRenderer {
       const n = str.length;
       for (let k = 0; k < 3; k++) {
         const d = L.ds[k];
-        if (k < n) { d.visible = true; d.texture = this.digit[str[k]]; } else d.visible = false;
+        if (k < n) { d.visible = true; d.texture = this.digit[str[k]]; L.ds.halos[k].visible = true; L.ds.halos[k].texture = this.digit[str[k]]; } else { d.visible = false; L.ds.halos[k].visible = false; }
       }
     }
     const fs = 14 * px;                       // размер шрифта в мировых единицах = 14 css px
@@ -532,11 +554,12 @@ export class PixiRenderer {
       d.scale.set(sc);
       d.position.set((k - (n - 1) / 2) * adv, 0);
       d.tint = tint;
+      const h = L.ds.halos[k]; h.scale.set(sc * 1.32); h.position.set(d.position.x, 0);
     }
     const tx = c.x, ty = c.y + c.r + 20 * px + (v.d[8] || 0) * 0.3;
     L.lx += (tx - L.lx) * Math.min(1, dt * 10); L.ly += (ty - L.ly) * Math.min(1, dt * 10);
     L.c.position.set(L.lx + v.ox, L.ly + v.oy);
-    L.c.alpha = (this.fogOn && !focused && owner < 0) ? 0.55 : 0.92;
+    L.c.alpha = (this.fogOn && !focused) ? 0.7 : 0.94;
   }
 
   _symbiont(cells, t, px) {

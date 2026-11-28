@@ -9,6 +9,7 @@ import { Sim } from '../src/core/sim.js';
 import { B, DT } from '../src/core/balance.js';
 import { CAMPAIGN, levelConfig } from '../src/core/campaign.js';
 import { hashSeed, makeRng } from '../src/core/rng.js';
+import { generateMap } from '../src/core/map.js';
 
 const LIMIT = 20 * 60; // 20 минут игрового времени
 
@@ -267,6 +268,31 @@ async function main() {
     console.log(`  оценка для телефона (×4): ${phone.toFixed(2)} мс из 16.7 мс кадра`);
     report.perf = { stepMs: per, microbes: Math.round(micro / steps), stepWithAI: perAI };
     check('шаг при 24 клетках и 600 микробах позволяет 60 fps', phone < 6, `${per.toFixed(3)} мс (×4 = ${phone.toFixed(2)} мс)`);
+  }
+
+  // генерация чашек (информация, не проверка): время и доля карт с перекосом стартов > 10%
+  {
+    const opts = [];
+    for (const j of jobs) {
+      if (j.kind === 'D') continue;
+      if (j.campaign) {
+        const c = levelConfig(CAMPAIGN[j.campaign - 1], { H: 1800, seedSalt: j.run });
+        if (j.run === 0) opts.push({ seed: c.mapSeed, H: c.H, cells: c.cells, strains: c.strains.length, types: c.types });
+      } else opts.push({ seed: j.seed, H: j.H || 1800, cells: j.cells, strains: j.strains.length, types: j.types || ['normal', 'cyst', 'divider', 'flagellar', 'chemo'] });
+    }
+    for (let i = 0; i < 20; i++) generateMap(opts[i % opts.length]); // прогрев JIT
+    let maxMs = 0, sumMs = 0, skewed = 0, maxSkew = 0, attempts = 0;
+    for (const o of opts) {
+      const t = performance.now();
+      const m = generateMap(o);
+      const dt = performance.now() - t;
+      maxMs = Math.max(maxMs, dt); sumMs += dt; attempts += m.attempt + 1;
+      const sk = Math.max(m.fairness.econSkew, m.fairness.distSkew);
+      maxSkew = Math.max(maxSkew, sk);
+      if (sk > 0.10) skewed++;
+    }
+    console.log(`\nГенерация чашек: ${opts.length} карт, среднее ${(sumMs / opts.length).toFixed(1)} мс, макс ${maxMs.toFixed(1)} мс, попыток в среднем ${(attempts / opts.length).toFixed(1)}; перекос стартов > 10%: ${skewed} (макс ${(100 * maxSkew).toFixed(1)}%)`);
+    report.mapgen = { maps: opts.length, avgMs: sumMs / opts.length, maxMs, skewed, maxSkew };
   }
 
   if (E.length) {

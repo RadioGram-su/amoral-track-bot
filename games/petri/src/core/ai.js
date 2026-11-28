@@ -49,6 +49,7 @@ export class AIController {
     this.plans = [];
     this.mem = new Map();
     this.lastAttackOn = new Map();
+    this.attackedBy = new Map();
     this.log = []; // последние решения (для отладки/README)
   }
 
@@ -113,6 +114,7 @@ export class AIController {
     const incHost = new Float64Array(n), incOwn = new Float64Array(n), incOther = new Float64Array(n), incFriend = new Float64Array(n);
     const etaSum = new Float64Array(n);
     const srcCount = new Map();
+    const busy = new Float64Array(sim.strains.length);
     const vis = [];
     for (let i = 0; i < sim.mhi; i++) {
       if (!sim.malive[i] || sim.mdie[i] > 0) continue;
@@ -128,12 +130,17 @@ export class AIController {
         const k = t * 64 + sim.msrc[i];
         srcCount.set(k, (srcCount.get(k) || 0) + 1);
       } else if (o === s) incFriend[t]++;
-      else incOther[t]++;
+      else {
+        incOther[t]++;
+        // штамм s воюет с третьим (не со мной) — для падальщика это «только что воевал»
+        if (o >= 0) { busy[s]++; busy[o]++; }
+      }
     }
     // поток ещё идёт: видимая клетка-источник продолжает выпускать к нам — ждём примерно столько же ещё
     const streamExtra = new Float64Array(n);
     for (const [k, cnt] of srcCount) {
       const t = Math.floor(k / 64), src = k % 64;
+      if (cnt >= 4) this.attackedBy.set(src, now); // запомним, кто бил: после отражения — контрудар по опустевшему источнику
       const v = view[src];
       if (!v.visible || !v.outbox || v.owner === me || v.owner < 0) continue;
       streamExtra[t] += Math.min(v.g * 0.8, cnt * B.aiDefense.streamK);
@@ -205,7 +212,8 @@ export class AIController {
         if (t > eta + 1.2) continue;
         // резерв для того и копится: соседняя клетка, которую саму не атакуют, отдаёт и его часть
         // (с затяжкой матча штамм всё больше думает об ударе, а не о спасении каждой клетки)
-        const extra = Math.floor(J.reserve * (J.front ? B.aiDefense.frontLend : B.aiDefense.rearLend) * (1 - imp * B.impatience.lend));
+        const lend = Math.min(1, (J.front ? B.aiDefense.frontLend : B.aiDefense.rearLend) * (P.lend || 1));
+        const extra = Math.floor(J.reserve * lend * (1 - imp * B.impatience.lend));
         const give = Math.min(J.surplus + extra, Math.ceil(need * 1.15));
         if (give >= 2) {
           sim.command({ type: 'send', strain: me, from: [o.id], to: c.id, count: give });
@@ -240,7 +248,7 @@ export class AIController {
     if (econFirst) this.economy(sim, my, view, info, incHost, incOther);
     const aggr = P.aggression * (1 + imp) * (1 + wasting * 0.35) * dom;
     if (aggr > 0) {
-      const ctx = { view, info, incOwn, incOther, incFriend, aggr, now, imp, wasting };
+      const ctx = { view, info, incOwn, incOther, incFriend, aggr, now, imp, wasting, busy };
       // захваты нейтралов не ограничены числом атак (до 4 решений за раз), удары по врагу — P.attacks
       let hits = 0;
       for (let a = 0; a < 4; a++) {
@@ -392,7 +400,7 @@ export class AIController {
   chooseSpec(sim, c, view) { return this.specChoice(sim, c, view).kind; }
 
   bestAttack(sim, ctx) {
-    const { view, info, incOwn, incOther, incFriend, aggr, now, imp, wasting } = ctx;
+    const { view, info, incOwn, incOther, incFriend, aggr, now, imp, wasting, busy } = ctx;
     const me = this.strain;
     const P = this.P, D = this.D;
     const cells = sim.cells;
@@ -492,22 +500,28 @@ export class AIController {
       const terr = de === Infinity ? 1 : de / (dn + de);
       V *= (0.55 + 0.9 * terr) * (1.15 - Math.min(0.4, dn / 2000));
       V /= 1 + (P.danger * supK * danger) / 90;
+      // падальщик: добивает ослабленную клетку, ту, что только что била третья сторона, и штамм, занятый войной с другим
       if (P.scav > 0 && enemyT && v.visible) {
-        const st = sim.strains[v.owner];
-        const weak = v.g < cellCap(T) * 0.35 || now - T.lastHitT < 6 || now - st.lastCombatT < 6;
+        const hitByOther = T.lastHitBy >= 0 && T.lastHitBy !== me && now - T.lastHitT < 6;
+        const weak = v.g < cellCap(T) * 0.35 || hitByOther || busy[v.owner] >= 8;
         if (weak) V *= 1 + P.scav * 0.9;
       }
       if (P.scav > 0 && !enemyT && incOther[k] > 0) V *= 1 + P.scav * 0.4;
+      // контрудар: клетка, которая только что выпустила по нам стайку, сейчас пуста
+      const counter = enemyT && now - (this.attackedBy.get(k) ?? -99) < B.aiCounter.window;
+      if (counter) V *= 1 + P.counter * B.aiCounter.value;
       let score;
       if (enemyT) score = (V * aggr) / (need * costK + tmax * 1.2 + 10);
       else score = (V * P.expand * (1 + imp * 0.5)) / (need + (tmax + wait) * 2 + 8);
-      cands.push({ k, score, used, need, tmax, total, enemyT, wait });
+      cands.push({ k, score, used, need, tmax, total, enemyT, wait, counter });
     }
     if (!cands.length) return null;
     cands.sort((a, b) => b.score - a.score);
     const top = cands.slice(0, D.topK);
     const pick = top[Math.floor(this.rng() * top.length)];
-    const minScore = (pick.enemyT ? P.minScore : B.aiMinScoreNeutral) * (1 - 0.6 * wasting) * (1 - 0.7 * imp);
+    // дебют: пока есть что колонизировать, на чужие клетки идём только при явной выгоде
+    const opening = pick.enemyT && now < B.aiOpening.until ? B.aiOpening.minScoreK : 1;
+    const minScore = opening * (pick.enemyT ? P.minScore * (pick.counter ? 1 - 0.5 * P.counter : 1) : B.aiMinScoreNeutral) * (1 - 0.6 * wasting) * (1 - 0.7 * imp);
     if (pick.score < minScore) return null;
     if (pick.wait > 0) { ctx.saving = true; return null; }
     return pick;

@@ -70,17 +70,21 @@ export const B = {
     // aggression: множитель привлекательности атак; econ: склонность к росту; reserve: доля угрозы, оставляемая дома;
     // homeFrac: минимум гарнизона фронтовой клетки (доля вместимости); support: учёт подкреплений врага;
     // danger: страх контратаки по захваченной клетке; attacks: атак за одно «думание»
-    predator:   { support: 0.3, aggression: 1.35, econ: 0.55, homeFrac: 0.27, reserve: 0.5, margin: 0.0,  minScore: 0.35, maxSources: 4, scav: 0.0, enemyBias: 1.25, danger: 0.35, attacks: 2, expand: 1.0 },
-    colonizer:  { support: 0.5, aggression: 0.85, econ: 1.35, homeFrac: 0.32, reserve: 0.65, margin: 0.2,  minScore: 0.6,  maxSources: 5, scav: 0.0, enemyBias: 0.9, danger: 0.9, attacks: 1, expand: 1.1, econFirst: true },
-    scavenger:  { support: 0.4, aggression: 1.05, econ: 0.9,  homeFrac: 0.3,  reserve: 0.6,  margin: 0.05, minScore: 0.45, maxSources: 4, scav: 1.0, enemyBias: 1.1, danger: 0.6, attacks: 1, expand: 0.95 },
-    balanced:   { support: 0.4, aggression: 1.0,  econ: 1.0,  homeFrac: 0.3,  reserve: 0.6, margin: 0.08, minScore: 0.45, maxSources: 4, scav: 0.4, enemyBias: 1.0, danger: 0.6, attacks: 1, expand: 1.0 },
-    passive:    { support: 1, aggression: 0.0,  econ: 0.6,  homeFrac: 0.5,  reserve: 1.0,  margin: 9,    minScore: 99,   maxSources: 1, scav: 0.0, enemyBias: 0, danger: 1, attacks: 0, expand: 0 },
+    predator:   { support: 0.3, aggression: 1.35, econ: 0.55, homeFrac: 0.31, reserve: 0.58, margin: 0.0,  minScore: 0.35, maxSources: 4, scav: 0.0, enemyBias: 1.25, danger: 0.35, attacks: 2, expand: 1.0, counter: 0.3 },
+    colonizer:  { support: 0.4, aggression: 0.85, econ: 1.1,  homeFrac: 0.31, reserve: 0.58, margin: 0.2,  minScore: 0.6,  maxSources: 5, scav: 0.0, enemyBias: 0.9, danger: 0.6, attacks: 1, expand: 1.1, econFirst: true, lend: 1.6, counter: 1.0 },
+    scavenger:  { support: 0.4, aggression: 1.05, econ: 0.9,  homeFrac: 0.34, reserve: 0.68,  margin: 0.05, minScore: 0.45, maxSources: 4, scav: 1.0, enemyBias: 1.1, danger: 0.6, attacks: 1, expand: 0.95, counter: 0.5 },
+    balanced:   { support: 0.4, aggression: 1.0,  econ: 1.0,  homeFrac: 0.3,  reserve: 0.6, margin: 0.08, minScore: 0.45, maxSources: 4, scav: 0.4, enemyBias: 1.0, danger: 0.6, attacks: 1, expand: 1.0, counter: 0.5 },
+    passive:    { support: 1, aggression: 0.0,  econ: 0.6,  homeFrac: 0.5,  reserve: 1.0,  margin: 9,    minScore: 99,   maxSources: 1, scav: 0.0, enemyBias: 0, danger: 1, attacks: 0, expand: 0, counter: 0 },
   },
 
   // оценка угрозы: вражеский гарнизон в радиусе near учитывается полностью, дальше far — не учитывается;
   // front — дальность «фронтовой» клетки; reserveCap — резерв не выше этой доли вместимости
   aiThreat: { near: 260, far: 800, front: 650, reserveCap: 0.75, rest: 0.5 },
   aiMinScoreNeutral: 0.3,           // порог оценки для захвата нейтрала
+  // контрудар по клетке, только что ударившей по нам: окно (с) и прибавка ценности (×1 + counter·value)
+  aiCounter: { window: 8, value: 0.8 },
+  // дебют: до until с порог оценки атаки на врага ×minScoreK
+  aiOpening: { until: 0, minScoreK: 1 },
   aiSaveWait: 6,                    // с — сколько ИИ готов копить на лучший нейтрал
   // оборона: какую долю своего резерва соседняя фронтовая / тыловая клетка отдаёт на подмогу;
   // streamK — сколько ещё ждать от источника, который продолжает выпускать (доля уже летящих)

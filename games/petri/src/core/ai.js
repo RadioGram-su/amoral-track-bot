@@ -23,7 +23,9 @@ const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
 
 function updateKnowledge(st, s, ai) {
   if (ai.mem.length === 0) {
-    for (const c of st.cells) ai.mem.push({ owner: -2, garrison: CELL.neutralGarrison[c.level], seen: -100 });
+    // Нераскрытые клетки ИИ считает нейтральными с запасом (60% вместимости): без этого в тумане
+    // расширение невозможно — дальние клетки никогда не попадают в фокус.
+    for (const c of st.cells) ai.mem.push({ owner: -1, garrison: Math.round(CELL.cap[c.level] * 0.6), seen: -100 });
   }
   for (const c of st.cells) {
     const visible = c.owner === s || inFocus(st, s, c.x, c.y);
@@ -130,7 +132,6 @@ export function aiDecide(st, s) {
     for (const t of st.cells) {
       if (t.owner === s || !ai.mem[t.id]) continue;
       const known = ai.mem[t.id];
-      if (known.owner === -2) continue;
       const srcs = sortedOwn(st, s, t.x, t.y).filter((e) => e.d < 900);
       if (srcs.length === 0) continue;
       const dAvg = srcs[0].d;

@@ -69,20 +69,29 @@ export class Tutorial {
       const w = el.offsetWidth || 240, h = el.offsetHeight || 80;
       const top = v.oy + 6, bottom = v.cssH - 134 - h;
       const nx = Math.max(12, Math.min(v.cssW - w - 12, x - w / 2));
-      // под якорем или над ним — где меньше клеток ближе 40 px к плашке
+      // кандидаты: под якорем, над ним, сбоку; плашка никогда не накрывает якорь, из остальных — где меньше клеток рядом
       const sim = this.app.sim, scene = this.app.scene;
-      const crowd = (yy) => {
+      const hitsBox = (bx, by, cx, cy, cr) => {
+        const qx = Math.max(bx, Math.min(bx + w, cx)), qy = Math.max(by, Math.min(by + h, cy));
+        return Math.hypot(cx - qx, cy - qy) < cr;
+      };
+      const score = (bx, by) => {
+        if (r > 0 && hitsBox(bx, by, x, y, r + 8)) return 1e6;
         let n = 0;
-        for (const c of sim.cells) {
-          const cx = v.sx(c.x), cy = v.sy(c.y), cr = scene.bodies[c.id].R * v.scale + 40;
-          const qx = Math.max(nx, Math.min(nx + w, cx)), qy = Math.max(yy, Math.min(yy + h, cy));
-          if (Math.hypot(cx - qx, cy - qy) < cr) n++;
-        }
+        for (const c of sim.cells) if (hitsBox(bx, by, v.sx(c.x), v.sy(c.y), scene.bodies[c.id].R * v.scale + 40)) n++;
         return n;
       };
-      const below = Math.max(top, Math.min(bottom, y + r + 22)), above = Math.max(top, Math.min(bottom, y - r - 22 - h));
-      const ny = crowd(below) <= crowd(above) ? below : above;
-      el.style.left = `${nx}px`; el.style.top = `${ny}px`;
+      const clampY = (yy) => Math.max(top, Math.min(bottom, yy));
+      const cands = [
+        [nx, clampY(y + r + 22)],
+        [nx, clampY(y - r - 22 - h)],
+        [Math.max(12, Math.min(v.cssW - w - 12, x + r + 16)), clampY(y - h / 2)],
+        [Math.max(12, Math.min(v.cssW - w - 12, x - r - 16 - w)), clampY(y - h / 2)],
+      ];
+      let best = cands[0], bs = Infinity;
+      for (const cnd of cands) { const sc = score(cnd[0], cnd[1]); if (sc < bs) { bs = sc; best = cnd; } }
+      const [hx, ny] = best;
+      el.style.left = `${hx}px`; el.style.top = `${ny}px`;
     }
   }
 

@@ -1,0 +1,4 @@
+# Локальные APK (build-local.ps1 / build-local.sh) и скачанный артефакт CI.
+# Чтобы закоммитить APK намеренно: git add -f dist/runovyaz-opus.apk
+dist/
+dist-ci/

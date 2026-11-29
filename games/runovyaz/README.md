@@ -48,7 +48,7 @@ APK собирает GitHub Actions — workflow [`.github/workflows/runovyaz-op
 
 APK подписан debug-ключом, ставится сразу (нужно разрешить установку из этого источника). Пакет `su.radiogram.runovyaz.opus`, в лаунчере — «Руновязь (Opus)», поэтому ставится рядом с версиями других моделей.
 
-**Собрать локально** (нужен Android SDK: `platforms;android-35`, `build-tools;35.0.0`):
+**Собрать локально**: подробная инструкция с переносом на ПК и скриптами `android/build-local.ps1` (Windows) и `android/build-local.sh` — в [LOCAL-BUILD.md](LOCAL-BUILD.md). Нужен Android SDK (`platforms;android-35`, `build-tools;34.0.0`) и JDK 17–24 (Gradle 8.14.3 не запускается на Java 25+). Вручную:
 
 ```bash
 cd games/runovyaz/android
@@ -119,7 +119,7 @@ games/runovyaz/
 ## Известные ограничения
 
 - **APK локально не собран**: `dl.google.com` в среде разработки отвечает 403, а Android SDK и Android Gradle Plugin берутся только оттуда. Обходить ограничение не стали; APK собирает GitHub Actions. Локально проверено: XML валидны, YAML валиден, `MainActivity.java` компилируется `javac` против заглушек Android API, путь `sourceSets` указывает на существующий `web/index.html`, `gradlew` исполняемый.
-- Результат CI-сборки из среды разработки проверить не удалось (нет доступа к GitHub API) — статус смотри во вкладке Actions.
+- CI-сборка проверена по публичной странице Actions: workflow «Руновязь (Opus) APK» зелёный на всех коммитах ветки, артефакт `runovyaz-opus-apk` весит около 58 КБ (например, https://github.com/RadioGram-su/amoral-track-bot/actions/runs/46265340740).
 - Каждую руну нужно рисовать одним движением, без отрыва пальца: распознаватель понимает только одиночные росчерки ($1 Unistroke).
 - FPS измерялся в headless Chromium (60 fps); на реальных телефонах цифры другие, для слабых устройств есть автоснижение качества.
 - Звук синтезируется и проверен на отсутствие ошибок, но на слух в headless-среде не оценивался.

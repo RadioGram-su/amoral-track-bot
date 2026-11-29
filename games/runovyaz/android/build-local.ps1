@@ -1,19 +1,29 @@
 ﻿<#
   Локальная сборка APK «Руновязь (Opus)» на Windows.
 
-  Запуск (из любой папки):
-    powershell -NoProfile -ExecutionPolicy Bypass -File <путь>\runovyaz\android\build-local.ps1
+  Запуск (из PowerShell или из Git Bash — прямые слэши и кавычки работают в обоих):
+    powershell -NoProfile -ExecutionPolicy Bypass -File "./games/runovyaz/android/build-local.ps1"
+  Параметры (все необязательные):
+    -Sdk "C:\...\Android\Sdk"   путь к Android SDK
+    -Jdk "C:\...\jdk-21"        JDK 17–24 (Gradle 8.14.3 не запускается на Java 25+)
+    -BuildRoot C:\rvb           собирать в отдельной ASCII-папке: новой, пустой или созданной этим
+                                скриптом раньше (помечена файлом .runovyaz-build); её содержимое
+                                удаляется перед сборкой, чужую непустую папку скрипт не тронет.
 
   Что делает:
-    1. Находит Android SDK (ANDROID_HOME, ANDROID_SDK_ROOT, %LOCALAPPDATA%\Android\Sdk, C:\Android\Sdk)
-       или берёт путь из параметра -Sdk.
-    2. Находит JDK 17+ (JAVA_HOME, JBR из Android Studio, java в PATH) или берёт параметр -Jdk.
-    3. Пишет android\local.properties (с \uXXXX-экранированием, если в пути есть кириллица).
-    4. Если в пути к проекту есть не-ASCII символы (AGP на Windows с ними падает),
-       копирует web\ и android\ во временную ASCII-папку и собирает там.
-    5. gradlew.bat --no-daemon assembleRelease, копирует APK в runovyaz\dist\runovyaz-opus.apk.
+    1. Находит JDK 17–24: -Jdk, JBR из Android Studio, JAVA_HOME, C:\Program Files\*\jdk-*,
+       %USERPROFILE%\.jdks, java из PATH (настоящий java.home спрашивает у самой JVM).
+    2. Находит Android SDK: -Sdk, ANDROID_HOME/ANDROID_SDK_ROOT (процесс, пользователь, система),
+       %LOCALAPPDATA%\Android\Sdk, C:\Android\Sdk и др. Если нет platforms;android-35 или
+       build-tools;34.0.0 (их использует AGP 8.7.3), ставит их через sdkmanager.
+    3. Если в пути к проекту есть не-ASCII символы (AGP на Windows с ними падает) или задан
+       -BuildRoot, копирует web\ и android\ туда и собирает там.
+    4. Пишет local.properties (кириллица в пути к SDK -> \uXXXX), запускает
+       gradlew.bat --no-daemon assembleRelease и кладёт APK в <runovyaz>\dist\runovyaz-opus.apk.
 
-  Совместим с Windows PowerShell 5.1 и PowerShell 7.
+  Первый запуск качает Gradle 8.14.3 и Android Gradle Plugin (сотни МБ) и идёт 3–10 минут.
+  Совместим с Windows PowerShell 5.1 и PowerShell 7. Файл сохранён в UTF-8 с BOM — не убирайте BOM:
+  без него PowerShell 5.1 читает кириллицу как cp1251 и ломается на буквах «Г» и «Д».
 #>
 [CmdletBinding()]
 param(
@@ -22,11 +32,28 @@ param(
   [string]$BuildRoot = ''
 )
 $ErrorActionPreference = 'Stop'
+# При перенаправленном выводе (так скрипт запускает Claude Code) PowerShell пишет в OEM cp866 —
+# переключаемся на UTF-8, чтобы русские сообщения читались.
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
+$OutputEncoding = New-Object System.Text.UTF8Encoding $false
 
 function Write-Step([string]$msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
 function Test-NonAscii([string]$s) { return ($s -match '[^\u0000-\u007F]') }
+function Get-FullPath([string]$p) {
+  if (-not $p) { return '' }
+  $p = $p.Trim().Trim('"')
+  return $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($p).TrimEnd('\')
+}
+function Join-Safe([string]$base, [string]$child) {
+  # Join-Path в PS 5.1 бросает DriveNotFound на несуществующем диске — склеиваем строкой
+  if (-not $base) { return $null }
+  $b = $base.Trim().Trim('"').TrimEnd('\')
+  if (-not $b) { return $null }
+  return $b + '\' + $child
+}
+function Test-Exists([string]$p) { return ($p -and (Test-Path -LiteralPath $p -ErrorAction SilentlyContinue)) }
 function ConvertTo-PropValue([string]$s) {
-  # java.util.Properties читает файл в ISO-8859-1: не-ASCII символы пишем как \uXXXX
+  # java.util.Properties читает файл в ISO-8859-1: не-ASCII символы пишем как \uXXXX, «\» -> «/»
   $sb = New-Object System.Text.StringBuilder
   foreach ($ch in $s.ToCharArray()) {
     $code = [int][char]$ch
@@ -36,112 +63,171 @@ function ConvertTo-PropValue([string]$s) {
   }
   return $sb.ToString()
 }
-function Get-JavaMajor([string]$javaExe) {
-  # «java -version» пишет в stderr; в PS 5.1 это даёт ErrorRecord — временно снимаем Stop
+function Invoke-Native([string]$exe, [string[]]$argv, [string]$stdin) {
+  # Нативные команды пишут предупреждения в stderr; в PS 5.1 при перенаправлении под 'Stop'
+  # это становится NativeCommandError и обрывает скрипт. Поэтому временно 'Continue'.
   $prev = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
-  try { $out = (& $javaExe -version 2>&1 | ForEach-Object { "$_" }) -join "`n" } catch { $out = '' }
-  $ErrorActionPreference = $prev
+  try {
+    if ($stdin) { $stdin | & $exe @argv 2>&1 | ForEach-Object { "$_" } | Write-Host }
+    else { & $exe @argv 2>&1 | ForEach-Object { "$_" } | Write-Host }
+    $code = $LASTEXITCODE
+  } finally { $ErrorActionPreference = $prev }
+  return $code
+}
+function Get-JavaInfo([string]$javaExe) {
+  # Возвращает @{ Major = N; Home = '<настоящий java.home>' } или $null
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try { $out = (& $javaExe -XshowSettings:properties -version 2>&1 | ForEach-Object { "$_" }) -join "`n" } catch { $out = '' }
+  finally { $ErrorActionPreference = $prev }
+  $major = 0
   if ($out -match 'version "(\d+)(\.(\d+))?') {
     $major = [int]$Matches[1]
-    if ($major -eq 1 -and $Matches[3]) { $major = [int]$Matches[3] }  # старый формат 1.8
-    return $major
+    if ($major -eq 1 -and $Matches[3]) { $major = [int]$Matches[3] }   # старый формат 1.8
   }
-  return 0
+  $jhome = ''   # не $home: это встроенная read-only переменная $HOME
+  if ($out -match '(?m)^\s*java\.home = (.+?)\s*$') { $jhome = $Matches[1] }
+  if ($major -eq 0) { return $null }
+  return @{ Major = $major; Home = $jhome }
 }
 
 $androidDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = Split-Path -Parent $androidDir
-if (-not (Test-Path (Join-Path $root 'web\index.html'))) {
-  throw "Не найден $root\web\index.html. Папки web\ и android\ должны лежать рядом внутри runovyaz\ (sourceSets ссылается на ../../web)."
+if (-not (Test-Exists (Join-Safe $root 'web\index.html'))) {
+  throw "Не найден $root\web\index.html. Папки web\ и android\ должны лежать рядом внутри папки игры (Android-проект подключает ../../web)."
 }
+$Sdk = Get-FullPath $Sdk; $Jdk = Get-FullPath $Jdk; $BuildRoot = Get-FullPath $BuildRoot
 
-# ---------- 1. Android SDK ----------
-Write-Step 'Ищу Android SDK'
-$sdkCandidates = @($Sdk, $env:ANDROID_HOME, $env:ANDROID_SDK_ROOT)
-if ($env:LOCALAPPDATA) { $sdkCandidates += (Join-Path $env:LOCALAPPDATA 'Android\Sdk') }
-$sdkCandidates += @('C:\Android\Sdk', 'C:\Android\sdk', 'D:\Android\Sdk')
-$sdkDir = $null
-foreach ($c in $sdkCandidates) {
-  if ($c -and (Test-Path (Join-Path $c 'platforms'))) { $sdkDir = (Resolve-Path $c).Path; break }
-}
-if (-not $sdkDir) {
-  throw ('Android SDK не найден. Укажите путь: -Sdk "C:\...\Android\Sdk" (или переменную ANDROID_HOME). ' +
-         'Нужны пакеты platforms;android-35 и build-tools;35.0.0. Подсказка: путь к SDK есть в local.properties других Android-проектов на этом ПК.')
-}
-Write-Host "    SDK: $sdkDir"
-if (-not (Test-Path (Join-Path $sdkDir 'platforms\android-35'))) {
-  $sdkm = Join-Path $sdkDir 'cmdline-tools\latest\bin\sdkmanager.bat'
-  if (Test-Path $sdkm) {
-    Write-Step 'Ставлю platforms;android-35 и build-tools;35.0.0 через sdkmanager'
-    & $sdkm 'platforms;android-35' 'build-tools;35.0.0'
-  } else {
-    Write-Warning 'Нет platforms\android-35 и нет sdkmanager. Gradle попробует докачать пакет сам, если лицензии SDK приняты.'
+# ---------- 1. JDK 17–24 ----------
+Write-Step 'Ищу JDK 17–24 (Gradle 8.14.3 не запускается на Java 25+)'
+$jdkCandidates = @($Jdk, 'C:\Program Files\Android\Android Studio\jbr', 'C:\Program Files\Android\Android Studio\jre')
+if ($env:LOCALAPPDATA) { $jdkCandidates += (Join-Safe $env:LOCALAPPDATA 'Programs\Android Studio\jbr') }
+$jdkCandidates += $env:JAVA_HOME
+foreach ($dir in @('C:\Program Files\Eclipse Adoptium', 'C:\Program Files\Microsoft', 'C:\Program Files\Java', 'C:\Program Files\Zulu', 'C:\Program Files\Amazon Corretto', (Join-Safe $env:USERPROFILE '.jdks'))) {
+  if (Test-Exists $dir) {
+    $jdkCandidates += @(Get-ChildItem -LiteralPath $dir -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | ForEach-Object { $_.FullName })
   }
 }
-if (-not (Test-Path (Join-Path $sdkDir 'licenses\android-sdk-license'))) {
-  Write-Warning "Лицензии SDK не приняты: если сборка упадёт с «licences not accepted», запустите `"$sdkDir\cmdline-tools\latest\bin\sdkmanager.bat`" --licenses"
-}
-
-# ---------- 2. JDK 17+ ----------
-Write-Step 'Ищу JDK 17+'
-$jdkCandidates = @($Jdk, $env:JAVA_HOME,
-  'C:\Program Files\Android\Android Studio\jbr',
-  'C:\Program Files\Android\Android Studio\jre')
-if ($env:LOCALAPPDATA) { $jdkCandidates += (Join-Path $env:LOCALAPPDATA 'Programs\Android Studio\jbr') }
 $javaHome = $null
+$rejected = @()
 foreach ($c in $jdkCandidates) {
-  if ($c -and (Test-Path (Join-Path $c 'bin\java.exe'))) {
-    if ((Get-JavaMajor (Join-Path $c 'bin\java.exe')) -ge 17) { $javaHome = $c; break }
-  }
+  $exe = Join-Safe $c 'bin\java.exe'
+  if (-not (Test-Exists $exe)) { continue }
+  $info = Get-JavaInfo $exe
+  if ($info -and $info.Major -ge 17 -and $info.Major -le 24) { $javaHome = $c.Trim().Trim('"').TrimEnd('\'); break }
+  $rejected += "$c (Java $(if ($info) { $info.Major } else { '?' }))"
 }
 if (-not $javaHome) {
   $javaCmd = Get-Command java -ErrorAction SilentlyContinue
-  if ($javaCmd -and (Get-JavaMajor $javaCmd.Source) -ge 17) {
-    $javaHome = Split-Path -Parent (Split-Path -Parent $javaCmd.Source)
+  if ($javaCmd) {
+    $info = Get-JavaInfo $javaCmd.Source
+    # java.exe из PATH бывает ссылкой или шимом (Oracle javapath, scoop) — берём java.home у самой JVM
+    if ($info -and $info.Major -ge 17 -and $info.Major -le 24 -and (Test-Exists (Join-Safe $info.Home 'bin\java.exe'))) { $javaHome = $info.Home }
+    else { $rejected += "$($javaCmd.Source) (Java $(if ($info) { $info.Major } else { '?' }))" }
   }
 }
-if (-not $javaHome) { throw 'Не найден JDK 17 или новее. Укажите -Jdk "C:\...\jdk-17" или поставьте Android Studio (в ней есть JBR).' }
+if (-not $javaHome) {
+  $why = if ($rejected.Count) { ' Отклонены: ' + ($rejected -join '; ') + '.' } else { '' }
+  throw ('Не найден JDK 17–24 (Gradle 8.14.3 не запускается на Java 25+, ошибка «Unsupported class file major version 69»).' + $why +
+         ' Укажите -Jdk на JDK 17 или 21 (подходит JBR из Android Studio версии ≤ 24) или поставьте: winget install EclipseAdoptium.Temurin.21.JDK')
+}
+foreach ($r in $rejected) { Write-Warning "Пропущен JDK: $r" }
 $env:JAVA_HOME = $javaHome
-$env:Path = (Join-Path $javaHome 'bin') + ';' + $env:Path
+$env:Path = (Join-Safe $javaHome 'bin') + ';' + $env:Path
 Write-Host "    JAVA_HOME: $javaHome"
+
+# ---------- 2. Android SDK ----------
+Write-Step 'Ищу Android SDK'
+$sdkCandidates = @($Sdk, $env:ANDROID_HOME, $env:ANDROID_SDK_ROOT,
+  [Environment]::GetEnvironmentVariable('ANDROID_HOME', 'User'), [Environment]::GetEnvironmentVariable('ANDROID_HOME', 'Machine'),
+  [Environment]::GetEnvironmentVariable('ANDROID_SDK_ROOT', 'User'), [Environment]::GetEnvironmentVariable('ANDROID_SDK_ROOT', 'Machine'))
+if ($env:LOCALAPPDATA) { $sdkCandidates += (Join-Safe $env:LOCALAPPDATA 'Android\Sdk') }
+if ($env:USERPROFILE) { $sdkCandidates += @((Join-Safe $env:USERPROFILE 'android-sdk'), (Join-Safe $env:USERPROFILE 'AppData\Local\Android\Sdk')) }
+$sdkCandidates += @('C:\Android\Sdk', 'C:\android-sdk', 'D:\Android\Sdk', 'C:\Program Files (x86)\Android\android-sdk')
+$sdkDir = $null
+foreach ($c in $sdkCandidates) {
+  if (Test-Exists (Join-Safe $c 'platforms')) { $sdkDir = (Resolve-Path -LiteralPath $c.Trim().Trim('"')).ProviderPath.TrimEnd('\'); break }
+}
+if (-not $sdkDir) {
+  throw ('Android SDK не найден. Укажите путь: -Sdk "C:\...\Android\Sdk" (или ANDROID_HOME). ' +
+         'Подсказка: путь к SDK есть в sdk.dir файла local.properties другого Android-проекта на этом ПК (снимите экранирование: «C\:\\» -> «C:\», \uXXXX -> буква).')
+}
+Write-Host "    SDK: $sdkDir"
+# AGP при расхождении ANDROID_HOME и ANDROID_SDK_ROOT падает — оставляем один, согласованный
+$env:ANDROID_HOME = $sdkDir
+Remove-Item Env:ANDROID_SDK_ROOT -ErrorAction SilentlyContinue
+$need = @()
+if (-not (Test-Exists (Join-Safe $sdkDir 'platforms\android-35'))) { $need += 'platforms;android-35' }
+if (-not (Test-Exists (Join-Safe $sdkDir 'build-tools\34.0.0'))) { $need += 'build-tools;34.0.0' }
+if ($need.Count) {
+  $sdkm = $null
+  foreach ($p in @('cmdline-tools\latest\bin\sdkmanager.bat', 'tools\bin\sdkmanager.bat')) { if (Test-Exists (Join-Safe $sdkDir $p)) { $sdkm = Join-Safe $sdkDir $p; break } }
+  if (-not $sdkm) {
+    $found = Get-ChildItem -LiteralPath (Join-Safe $sdkDir 'cmdline-tools') -Directory -ErrorAction SilentlyContinue | ForEach-Object { Join-Safe $_.FullName 'bin\sdkmanager.bat' } | Where-Object { Test-Exists $_ } | Select-Object -First 1
+    if ($found) { $sdkm = $found }
+  }
+  if ($sdkm) {
+    Write-Step ('Доставляю в SDK: ' + ($need -join ', '))
+    $yes = (1..30 | ForEach-Object { 'y' }) -join "`n"   # ответы на вопросы о лицензиях
+    $code = Invoke-Native $sdkm $need $yes
+    if ($code -ne 0) { Write-Warning "sdkmanager завершился с кодом $code — Gradle попробует докачать пакеты сам" }
+  } else {
+    Write-Warning ('Нет пакетов ' + ($need -join ', ') + ' и нет sdkmanager. Gradle попробует докачать их сам, если лицензии SDK приняты.')
+  }
+}
+if (-not (Test-Exists (Join-Safe $sdkDir 'licenses\android-sdk-license'))) {
+  Write-Warning "Лицензии SDK не приняты: если сборка упадёт с «licences not accepted», запустите `"$sdkDir\cmdline-tools\latest\bin\sdkmanager.bat`" --licenses"
+}
 
 # ---------- 3. Папка сборки (AGP на Windows не любит не-ASCII пути) ----------
 $buildRootDir = $root
-if (Test-NonAscii $root) {
-  if (-not $BuildRoot) { $BuildRoot = Join-Path $env:SystemDrive 'runovyaz-build' }
-  Write-Step "В пути есть не-ASCII символы — собираю в $BuildRoot"
-  if (Test-Path $BuildRoot) { Remove-Item -Recurse -Force $BuildRoot }
+if ($BuildRoot -or (Test-NonAscii $root)) {
+  if (-not $BuildRoot) { $BuildRoot = $env:SystemDrive + '\runovyaz-build' }
+  if (Test-NonAscii $BuildRoot) { throw "-BuildRoot $BuildRoot тоже содержит не-ASCII символы. Укажите, например, -BuildRoot C:\rvb" }
+  if (($root + '\').StartsWith($BuildRoot + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "-BuildRoot $BuildRoot содержит сам проект ($root). Укажите отдельную новую папку, например -BuildRoot C:\rvb."
+  }
+  $marker = Join-Safe $BuildRoot '.runovyaz-build'
+  Write-Step "Собираю в отдельной папке $BuildRoot"
+  if (Test-Exists $BuildRoot) {
+    $first = Get-ChildItem -LiteralPath $BuildRoot -Force -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($first -and -not (Test-Exists $marker)) {
+      throw "Папка $BuildRoot не пуста и создана не этим скриптом — удалять её не буду. Укажите -BuildRoot с новой или пустой папкой, например C:\rvb."
+    }
+    Remove-Item -LiteralPath $BuildRoot -Recurse -Force
+  }
   New-Item -ItemType Directory -Force -Path $BuildRoot | Out-Null
-  Copy-Item -Recurse -Force (Join-Path $root 'web') (Join-Path $BuildRoot 'web')
-  Copy-Item -Recurse -Force $androidDir (Join-Path $BuildRoot 'android')
+  New-Item -ItemType File -Force -Path $marker | Out-Null
+  Copy-Item -LiteralPath (Join-Safe $root 'web') -Destination (Join-Safe $BuildRoot 'web') -Recurse -Force
+  Copy-Item -LiteralPath $androidDir -Destination (Join-Safe $BuildRoot 'android') -Recurse -Force
   foreach ($junk in @('.gradle', 'build', 'app\build', 'local.properties')) {
-    $p = Join-Path $BuildRoot ('android\' + $junk)
-    if (Test-Path $p) { Remove-Item -Recurse -Force $p }
+    $p = Join-Safe $BuildRoot ('android\' + $junk)
+    if (Test-Exists $p) { Remove-Item -LiteralPath $p -Recurse -Force }
   }
   $buildRootDir = $BuildRoot
 }
 if ((Test-NonAscii $env:USERPROFILE) -and -not $env:GRADLE_USER_HOME) {
-  $env:GRADLE_USER_HOME = Join-Path $env:SystemDrive 'gradle-home'
+  $env:GRADLE_USER_HOME = $env:SystemDrive + '\gradle-home'
   Write-Host "    Профиль пользователя с не-ASCII символами — GRADLE_USER_HOME=$($env:GRADLE_USER_HOME)"
 }
-$buildAndroid = Join-Path $buildRootDir 'android'
-Set-Content -Path (Join-Path $buildAndroid 'local.properties') -Value ('sdk.dir=' + (ConvertTo-PropValue $sdkDir)) -Encoding ASCII
-Write-Host "    local.properties: sdk.dir=$(ConvertTo-PropValue $sdkDir)"
+$buildAndroid = Join-Safe $buildRootDir 'android'
+$prop = 'sdk.dir=' + (ConvertTo-PropValue $sdkDir)
+Set-Content -LiteralPath (Join-Safe $buildAndroid 'local.properties') -Value $prop -Encoding ASCII
+Write-Host "    local.properties: $prop"
 
 # ---------- 4. Сборка ----------
-Write-Step 'gradlew.bat --no-daemon assembleRelease (первый запуск скачает Gradle 8.14.3 и Android Gradle Plugin)'
-Push-Location $buildAndroid
-try {
-  & (Join-Path $buildAndroid 'gradlew.bat') --no-daemon assembleRelease
-  if ($LASTEXITCODE -ne 0) { throw "Gradle завершился с кодом $LASTEXITCODE" }
-} finally { Pop-Location }
+Write-Step 'gradlew.bat --no-daemon assembleRelease (первый запуск: 3–10 минут, качает Gradle и AGP)'
+Push-Location -LiteralPath $buildAndroid
+try { $code = Invoke-Native (Join-Safe $buildAndroid 'gradlew.bat') @('--no-daemon', 'assembleRelease') $null }
+finally { Pop-Location }
+if ($code -ne 0) { throw "Gradle завершился с кодом $code (подробности выше)" }
 
-$apk = Join-Path $buildAndroid 'app\build\outputs\apk\release\app-release.apk'
-if (-not (Test-Path $apk)) { throw "APK не найден: $apk" }
-$dist = Join-Path $root 'dist'
+$apk = Join-Safe $buildAndroid 'app\build\outputs\apk\release\app-release.apk'
+if (-not (Test-Exists $apk)) { throw "APK не найден: $apk" }
+$dist = Join-Safe $root 'dist'
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
-$out = Join-Path $dist 'runovyaz-opus.apk'
-Copy-Item -Force $apk $out
-$size = [math]::Round((Get-Item $out).Length / 1KB)
+$out = Join-Safe $dist 'runovyaz-opus.apk'
+Copy-Item -LiteralPath $apk -Destination $out -Force
+$size = [math]::Round((Get-Item -LiteralPath $out).Length / 1KB)
 Write-Step "Готово: $out ($size КБ)"

@@ -9,4 +9,3 @@ captures/
 .externalNativeBuild/
 .cxx/
 *.apk
-!dist/*.apk

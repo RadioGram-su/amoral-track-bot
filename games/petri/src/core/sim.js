@@ -54,7 +54,7 @@ export class Sim {
       alive: true, nutrition: s.nutrition || 0, cd: { toxin: 0, antibiotic: 0, nutrient: 0, viscosity: 0 },
       area: 0, areaPct: 0, eliminatedAt: null, lastCombatT: -99, captures: 0, lost: 0,
       growthMul: (s.kind === 'human' ? 1 : B.difficulty[s.difficulty || 'medium'].growth) * (s.growthMul || 1),
-      viscT: 0, sent: 0, killed: 0,
+      viscT: 0, sent: 0, killed: 0, nutMaxT: 0, abUsed: 0,
     }));
     this.humanStrain = this.strains.findIndex((s) => s.kind === 'human');
 
@@ -241,6 +241,7 @@ export class Sim {
     const A = B.abilities[ab];
     s.nutrition -= A.cost;
     s.cd[ab] = A.cd;
+    s.abUsed++;
     if (ab === 'toxin') {
       const c = this.cells[cmd.target];
       c.toxin = A.dur;
@@ -264,6 +265,7 @@ export class Sim {
   // ---------- таймеры ----------
   updateTimers() {
     for (const s of this.strains) {
+      if (s.alive && s.nutrition >= B.nutritionMax) s.nutMaxT += DT;
       for (const k in s.cd) if (s.cd[k] > 0) s.cd[k] = Math.max(0, s.cd[k] - DT);
       if (s.viscT > 0) s.viscT = Math.max(0, s.viscT - DT);
     }

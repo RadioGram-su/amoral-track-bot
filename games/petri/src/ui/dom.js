@@ -98,6 +98,7 @@ export function buildDOM(app) {
       <header><h2>Журнал наблюдений</h2><span class="no" id="jNo"></span></header>
       <div class="body">
         <div class="entry" id="jEntry"></div>
+        <div class="notes" id="jNotes"></div>
         <div class="fig"><canvas id="jChart"></canvas><div class="cap" id="jCap"></div></div>
       </div>
       <footer id="jFoot"><button class="btn" id="jNext">дальше</button><button class="btn" id="jRetry">заново</button><button class="btn link" id="jMenu">в меню</button></footer>
@@ -236,6 +237,8 @@ export function setupHUD(app) {
   box.querySelectorAll('button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); app.audio.unlock(); app.armAbility(b.dataset.a); }));
   $('#nutr').style.visibility = abs.length ? 'visible' : 'hidden';
   $('#popbar').innerHTML = sim.strains.map((s, i) => `<i style="background:${CSS.strains[i]};flex-grow:1"></i>`).join('');
+  // вне фокуса чужая численность неизвестна — полосу не показываем, чтобы не выдавать скрытое
+  $('#popbar').style.visibility = sim.fog ? 'hidden' : 'visible';
   app.hudCache = {};
 }
 
@@ -300,6 +303,8 @@ export function renderJournal(app, info) {
   const foes = sim.strains.filter((s) => s.id !== app.player).map((s) => `${STRAIN_NAMES[s.id].toLowerCase()} — ${PERSONALITY_NAMES[s.personality].toLowerCase()}, ${DIFFICULTY_NAMES[s.difficulty].toLowerCase()}`).join('; ');
   rows.push(`<div class="row"><span>соперники</span><b style="font-weight:400;font-size:14px">${foes}</b></div>`);
   $('#jEntry').innerHTML = rows.join('');
+  const notes = journalNotes(app);
+  $('#jNotes').innerHTML = notes.length ? `<div class="caps dim">наблюдения</div>${notes.map((n) => `<p>${n}</p>`).join('')}` : '';
   $('#jCap').textContent = 'Рис. 1. Численность штаммов (гарнизоны + микробы в среде) во времени. Штрихи под осью — захваты клеток, цвет — захвативший штамм.';
   const next = $('#jNext');
   next.style.display = L && won && L.n < 15 ? '' : 'none';
@@ -316,11 +321,36 @@ export function renderJournal(app, info) {
   });
 }
 
+// 2–3 автоматических вывода: почему так вышло
+function journalNotes(app) {
+  const sim = app.sim, P = app.player, H = sim.history, out = [];
+  const me = sim.strains[P];
+  const foes = sim.strains.filter((s) => s.id !== P);
+  const name = (s) => STRAIN_NAMES[s].toLowerCase();
+  const lostStart = H.captures.find((c) => c.from === P && sim.cells[c.cell].startOwner === P);
+  if (lostStart) out.push(`Стартовая клетка потеряна на ${fmtTime(lostStart.t)} — её взял ${name(lostStart.to)}.`);
+  const i60 = H.t.findIndex((t) => t >= 60);
+  if (i60 > 0) {
+    let bestFoe = foes[0];
+    for (const f of foes) if (H.cells[f.id][i60] > H.cells[bestFoe.id][i60]) bestFoe = f;
+    const mine = H.cells[P][i60], theirs = H.cells[bestFoe.id][i60];
+    if (theirs > mine) out.push(`К 1:00 у тебя ${mine} кл., у штамма «${name(bestFoe.id)}» — ${theirs}: он быстрее забрал нейтральные клетки.`);
+    else if (mine > theirs) out.push(`К 1:00 у тебя ${mine} кл. против ${theirs} у сильнейшего соперника — быстрая экспансия окупилась.`);
+  }
+  if (sim.abilities.length && me.nutMaxT > 20) out.push(`Питание ${Math.round(me.nutMaxT)} с стояло на максимуме: способностей применено ${me.abUsed}.`);
+  if (me.captures > 0 && out.length < 3) {
+    const per = Math.round(me.sent / me.captures);
+    const f = foes.reduce((a, b) => (b.captures > a.captures ? b : a));
+    if (f.captures > 0) out.push(`На один захват ушло ≈${per} микробов (у штамма «${name(f.id)}» — ≈${Math.round(f.sent / f.captures)}).`);
+  }
+  return out.slice(0, 3);
+}
+
 let toastT = 0;
-export function toast(msg) {
+export function toast(msg, ms = 2600) {
   const el = $('#toast');
   el.textContent = msg;
   el.classList.add('on');
   clearTimeout(toastT);
-  toastT = setTimeout(() => el.classList.remove('on'), 2200);
+  toastT = setTimeout(() => el.classList.remove('on'), ms);
 }

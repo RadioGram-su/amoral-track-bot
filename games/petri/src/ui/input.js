@@ -18,7 +18,7 @@ export class Input {
     window.addEventListener('keydown', (e) => this.onKey(e));
   }
 
-  reset() { this.chain = []; this.target = null; this.pressed = null; this.down = null; this.pid = null; this.pointer = null; }
+  reset() { this.chain = []; this.target = null; this.pressed = null; this.down = null; this.pid = null; this.pointer = null; this.aiming = false; this.speed = 0; this.lastMove = null; }
 
   pos(e) { const r = this.el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 
@@ -52,12 +52,20 @@ export class Input {
     // радиальное меню
     const hit = app.overlay.hitRadial(app, p.x, p.y);
     if (hit !== undefined) {
-      if (hit && hit.kind) app.upgrade(app.overlay.radial.cell, hit.kind);
       app.overlay.closeRadial();
-      this.pid = null;
+      if (hit) {
+        if (hit.kind) app.upgrade(app.overlay.radial ? app.overlay.radial.cell : null, hit.kind);
+        this.pid = null;
+        return;
+      }
+      // касание мимо пунктов — меню закрывается, а жест продолжается как обычный (свайп не «съедается»)
+    }
+    // режим способности: антибиотик прицеливается перетаскиванием и падает при отпускании
+    if (app.abilityMode === 'antibiotic') {
+      this.aiming = true;
+      this.down = { x: p.x, y: p.y, t: performance.now(), cell: null, moved: false };
       return;
     }
-    // режим способности
     if (app.abilityMode) {
       app.useAbilityAt(p.x, p.y, this.cellAt(p.x, p.y));
       this.pid = null;
@@ -80,17 +88,26 @@ export class Input {
   onMove(e) {
     const app = this.app;
     const p = this.pos(e);
-    if (this.pid === null || this.pid === e.pointerId) this.hover = p;
+    if (this.pid === null || this.pid === e.pointerId) { this.hover = p; this.ptype = e.pointerType; }
     if (this.pid !== e.pointerId || !this.down) return;
     this.pointer = p;
+    // скорость пальца (px/с, сглаженная): быстрый пролёт мимо своей клетки не добавляет её в цепь
+    const now = performance.now();
+    if (this.lastMove) {
+      const dt = Math.max(1, now - this.lastMove.t) / 1000;
+      const sp = Math.hypot(p.x - this.lastMove.x, p.y - this.lastMove.y) / dt;
+      this.speed = this.speed * 0.6 + sp * 0.4;
+    }
+    this.lastMove = { x: p.x, y: p.y, t: now };
     if (Math.hypot(p.x - this.down.x, p.y - this.down.y) > 12) this.down.moved = true;
     if (!this.chain.length) return;
     const c = this.cellAt(p.x, p.y);
     if (c && c.owner === app.player && !this.chain.includes(c.id) && this.down.moved) {
-      // в цепь — ближайшая своя клетка в радиусе касания ≥ 40 px
+      // в цепь — своя клетка в радиусе касания ≥ 40 px, если палец над мембраной или замедлился у неё
       const v = app.view, b = app.scene.bodies[c.id];
       const d = Math.hypot(v.sx(c.x) - p.x, v.sy(c.y) - p.y);
-      if (d < Math.max(40, b.R * v.scale + 12)) {
+      const over = d < b.R * v.scale + 6;
+      if (d < Math.max(40, b.R * v.scale + 12) && (over || this.speed < 450)) {
         this.chain.push(c.id);
         b.impulse(Math.atan2(v.wy(p.y) - b.y, v.wx(p.x) - b.x), -18, 0.4);
         app.haptic(6);
@@ -105,6 +122,12 @@ export class Input {
     const app = this.app;
     if (this.pid !== e.pointerId) return;
     const d = this.down;
+    if (this.aiming) {
+      const h = this.hover || this.pointer;
+      if (h && app.screen === 'game' && app.abilityMode === 'antibiotic') app.useAbilityAt(h.x, h.y, null);
+      this.reset();
+      return;
+    }
     if (d && app.screen === 'game') {
       const quick = !d.moved && performance.now() - d.t < 500;
       if (quick && d.cell !== null && app.sim.cells[d.cell].owner === app.player) {

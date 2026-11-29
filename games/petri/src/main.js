@@ -21,6 +21,11 @@ const store = {
 };
 
 const PERS = ['predator', 'colonizer', 'scavenger'];
+const ABILITY_HINT = {
+  toxin: 'Токсин: тапни по вражеской клетке — 6 с она не растёт и не выпускает',
+  antibiotic: 'Антибиотик: веди пальцем и отпусти — −35 % чужих микробов и −20 % гарнизонов в круге',
+  nutrient: 'Капля: тапни по своей клетке — +25 микробов, даже сверх вместимости',
+};
 const SIZES = { s: 12, m: 17, l: 23 };
 
 class App {
@@ -196,8 +201,8 @@ class App {
     this.speed = 1;
     setupHUD(this);
     this.show('game');
-    if (L.tutorial && !this.progress.tutorialDone[L.tutorial]) this.tutorial = new Tutorial(this, L.tutorial);
-    else if (L.unlock) toast(L.unlock);
+    if (L.tutorial && !this.progress.tutorialDone[L.tutorial]) { this.tutorial = new Tutorial(this, L.tutorial); this.tutorial.unlockText = L.unlock || ''; }
+    else if (L.unlock) toast(L.unlock, 4500);
   }
 
   startQuick(o = {}) {
@@ -266,7 +271,7 @@ class App {
 
   saveSettings() { store.set('settings', this.settings); store.set('quick', this.quick); }
   saveProgress() { store.set('progress', this.progress); }
-  toast(m) { toast(m); }
+  toast(m, ms) { toast(m, ms); }
 
   // ---------- команды игрока ----------
   command(cmd) {
@@ -285,6 +290,7 @@ class App {
   }
 
   upgrade(cell, kind) {
+    if (cell == null) return;
     const c = this.sim.cells[cell];
     if (!c || c.owner !== this.player) { this.overlay.closeRadial(); return; }
     const u = this.sim.canUpgrade(c, kind);
@@ -303,9 +309,10 @@ class App {
       return;
     }
     this.audio.ui();
-    if (a === 'viscosity') { this.command({ type: 'ability', ability: a }); this.audio.ability(a); this.haptic(12); return; }
+    if (a === 'viscosity') { this.command({ type: 'ability', ability: a }); this.audio.ability(a); this.haptic(12); this.toast('Вязкость: 5 с чужие стайки плывут втрое медленнее'); return; }
     this.abilityMode = a;
     this.overlay.closeRadial();
+    this.toast(ABILITY_HINT[a], 3200);
   }
 
   useAbilityAt(px, py, cell) {
@@ -329,15 +336,26 @@ class App {
     switch (e.type) {
       case 'release': if (e.strain === P) this.audio.bud(); break;
       case 'arrive': if (e.strain === P || this.sim.cells[e.cell].owner === P) this.audio.arrive(e.own); break;
-      case 'lysis': this.audio.lysis(); break;
+      case 'lysis': if (this.audible(e.x, e.y)) this.audio.lysis(); break;
       case 'capture':
         if (e.to === P) { this.audio.capture(true); this.haptic(14); }
         else if (e.from === P) { this.audio.capture(false, true); this.haptic(24); }
-        else this.audio.capture(false, false);
+        else if (this.audible(e.x, e.y)) this.audio.capture(false, false);
         break;
-      case 'ability': if (e.strain !== P) this.audio.ability(e.ability); break;
-      case 'antibioticHit': this.audio.splash(); break;
+      case 'ability': {
+        if (e.strain === P) break;
+        const c = e.cell != null ? this.sim.cells[e.cell] : null;
+        if (e.ability === 'viscosity' || this.audible(c ? c.x : e.x, c ? c.y : e.y)) this.audio.ability(e.ability);
+        break;
+      }
+      case 'antibioticHit': if (e.strain === P || this.audible(e.x, e.y)) this.audio.splash(); break;
     }
+  }
+
+  // события вне фокуса не слышны (туман честный и для звука)
+  audible(x, y) {
+    if (!this.sim.fog || x == null) return true;
+    return this.scene.colony.focusAt(x, y) > 0.5;
   }
 
   // ---------- кадр ----------
@@ -416,9 +434,14 @@ class App {
         info.best = this.progress.best[L.n];
       }
     } else if (this.mode === 'quick' && r.playerWon) {
-      const prev = this.progress.bestQuick;
-      if (!prev || r.time < prev) { info.newRecord = true; this.progress.bestQuick = r.time; }
-      info.best = this.progress.bestQuick;
+      // рекорд — для этих настроек (соперники, сложность, размер, туман); в меню — лучший из всех
+      const o = this.lastStart.o;
+      const key = `${o.enemies}|${o.difficulty}|${o.size}|${o.fog ? 1 : 0}`;
+      const by = this.progress.bestQuickBy || (this.progress.bestQuickBy = {});
+      const prev = by[key];
+      if (!prev || r.time < prev) { info.newRecord = true; by[key] = r.time; }
+      info.best = by[key];
+      if (!this.progress.bestQuick || r.time < this.progress.bestQuick) this.progress.bestQuick = r.time;
     }
     this.saveProgress();
     this.tutorial && this.tutorial.show('');

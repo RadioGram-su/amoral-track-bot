@@ -1,6 +1,7 @@
 // Тонкий слой приборных надписей поверх препарата: гарнизоны, превью свайпа, радиальное меню, шкала, пипетка.
 import { B, SPEC_NAMES } from '../core/balance.js';
 import { CSS, CSS_TEXT } from './palette.js';
+import { cellDefense } from '../core/rules.js';
 
 const TAU = Math.PI * 2;
 export const MONO = '"IBM Plex Mono", ui-monospace, "Roboto Mono", monospace';
@@ -74,7 +75,7 @@ export class Overlay {
       ctx.strokeStyle = 'rgba(35,32,28,0.7)';
       ctx.setLineDash([4, 4]);
       ctx.lineDashOffset = -(scene.time * 18) % 8;
-      let total = 0;
+      let total = 0, eta = 0;
       for (const id of chain) {
         if (tgt && id === tgt.id) continue;
         const c = sim.cells[id];
@@ -90,17 +91,30 @@ export class Overlay {
         ctx.stroke();
         const avail = Math.floor(c.garrison) - sim.pendingOut(c);
         total += Math.max(avail >= 1 ? 1 : 0, Math.floor(avail * app.fraction));
+        if (tgt) eta = Math.max(eta, Math.hypot(tgt.x - c.x, tgt.y - c.y) / (B.speed * B.types[c.type].speed));
       }
       ctx.setLineDash([]);
       if (tgt && total > 0) {
-        ctx.font = `500 13px ${MONO}`;
-        ctx.fillStyle = CSS.ink;
+        // честный прогноз: защита цели и её прирост за время пути (вне фокуса — неизвестно)
+        let label;
+        if (tgt.owner === player) label = `+${total}`;
+        else if (fogOn && scene.colony.focusAt(tgt.x, tgt.y) <= 0.55) label = `${total} → ?`;
+        else {
+          const need = (Math.max(0, tgt.garrison) + sim.growthRate(tgt) * (eta + total / B.releaseRate)) * cellDefense(tgt);
+          label = total > need + 0.5 ? `${total} → захват` : `${total} · не хватит ≈${Math.ceil(need + 1 - total)}`;
+        }
+        ctx.font = `500 14px ${MONO}`;
         ctx.textAlign = 'center';
-        ctx.fillText(`${tgt.owner === player ? '+' : '−'}${total}`, tx, ty - tr - 8);
+        const tw = ctx.measureText(label).width;
+        ctx.fillStyle = 'rgba(246,242,234,0.92)';
+        ctx.fillRect(tx - tw / 2 - 5, ty - tr - 25, tw + 10, 20);
+        ctx.fillStyle = CSS.ink;
+        ctx.fillText(label, tx, ty - tr - 14);
       }
     }
     // --- гарнизоны (в демо на титульном листе — без цифр) ---
     if (app.mode === 'demo') return;
+    this.drawSwarmCounts(app);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     const big = v.scale > 0.6;
@@ -146,7 +160,8 @@ export class Overlay {
         ctx.setLineDash([]);
         void c;
       }
-      if (ab === 'antibiotic' && inp && inp.hover) {
+      // прицел антибиотика: пока палец на поле (или мышь над ним) — круг R=180 следует за ним
+      if (ab === 'antibiotic' && inp && inp.hover && (inp.aiming || inp.ptype === 'mouse')) {
         ctx.globalAlpha = 0.8;
         ctx.strokeStyle = CSS.ink; ctx.setLineDash([5, 4]);
         ctx.beginPath(); ctx.arc(inp.hover.x, inp.hover.y, B.abilities.antibiotic.radius * v.scale, 0, TAU); ctx.stroke();
@@ -164,14 +179,42 @@ export class Overlay {
     this.drawPipette(dt, app);
   }
 
+  // число у центра видимой стайки (≥ 5 микробов): сила читается сразу
+  drawSwarmCounts(app) {
+    const sim = app.sim, scene = app.scene, v = app.view, ctx = this.ctx;
+    const acc = this.swAcc || (this.swAcc = new Float64Array(4 * 64 * 3));
+    acc.fill(0);
+    for (let i = 0; i < sim.mhi; i++) {
+      if (!sim.malive[i] || sim.mdie[i] > 0) continue;
+      const s = sim.ms[i];
+      if (scene.fogFade(sim.mx[i], sim.my[i], s) < 0.3) continue;
+      const k = (s * 64 + sim.mt[i]) * 3;
+      acc[k] += sim.mx[i]; acc[k + 1] += sim.my[i]; acc[k + 2]++;
+    }
+    ctx.font = `500 14px ${MONO}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let k = 0; k < acc.length; k += 3) {
+      const n = acc[k + 2];
+      if (n < 5) continue;
+      const s = Math.floor(k / 3 / 64);
+      const x = v.sx(acc[k] / n), y = v.sy(acc[k + 1] / n) - 16;
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = CSS_TEXT[s];
+      ctx.fillText(String(n), x, y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   openRadial(app, cellId) {
     const sim = app.sim;
     const c = sim.cells[cellId];
     const items = [];
     if (c.level < 3) {
-      items.push({ kind: 'level', label: `Рост → ур. ${c.level + 1}`, cost: B.upgradeCost[c.level], sub: '' });
+      items.push({ kind: 'level', label: `Рост → ур. ${c.level + 1}`, cost: B.upgradeCost[c.level], sub: `вмест. ${B.capacity[c.level]}→${B.capacity[c.level + 1]}` });
     } else if (!c.spec && sim.specsAllowed) {
-      for (const k of ['phago', 'capsule', 'symbiont']) items.push({ kind: k, label: SPEC_NAMES[k], cost: B.specCost, sub: '' });
+      const SUB = { phago: 'ловит чужих', capsule: 'защита ×2', symbiont: 'соседям +25%' };
+      for (const k of ['phago', 'capsule', 'symbiont']) items.push({ kind: k, label: SPEC_NAMES[k], cost: B.specCost, sub: SUB[k] });
     } else if (c.spec) {
       items.push({ kind: null, label: SPEC_NAMES[c.spec], cost: 0, sub: 'готово' });
     } else {
@@ -192,7 +235,7 @@ export class Overlay {
     const b = app.scene.bodies[r.cell];
     const cx = v.sx(c.x), cy = v.sy(c.y);
     const n = r.items.length;
-    const W = 116, H = 54, GAP = 6;
+    const W = 118, H = 70, GAP = 6;
     const off = b.R * v.scale + 24 + H / 2;
     const out = [];
     // пункты — ряд над клеткой (или под ней у верхнего края); ряд целиком сдвигается в экран, не перекрываясь
@@ -246,12 +289,16 @@ export class Overlay {
       ctx.textBaseline = 'middle';
       ctx.fillStyle = ok ? CSS.ink : CSS.ink2;
       ctx.font = `500 14px ${SANS}`;
-      ctx.fillText(it.label, x, y - 9);
-      ctx.font = `400 14px ${MONO}`;
+      ctx.fillText(it.label, x, y - 18);
       if (it.kind) {
+        ctx.font = `400 14px ${SANS}`;
+        ctx.fillStyle = CSS.ink2;
+        ctx.fillText(it.sub, x, y + 1);
+        ctx.font = `400 14px ${MONO}`;
+        ctx.fillStyle = ok ? CSS.ink : CSS.ink2;
         const miss = it.cost - have;
-        ctx.fillText(c.upgrading ? 'идёт…' : miss > 0 ? `нужно ещё ${miss}` : `${it.cost} микробов`, x, y + 12);
-      } else ctx.fillText(it.sub, x, y + 12);
+        ctx.fillText(c.upgrading ? 'идёт…' : miss > 0 ? `нужно ещё ${miss}` : `${it.cost} микробов`, x, y + 20);
+      } else { ctx.font = `400 14px ${MONO}`; ctx.fillText(it.sub, x, y + 4); }
     }
     ctx.restore();
   }

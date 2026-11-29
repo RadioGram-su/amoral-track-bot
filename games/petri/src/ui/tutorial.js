@@ -6,7 +6,7 @@ export class Tutorial {
   constructor(app, kind) {
     this.app = app;
     this.kind = kind;
-    this.steps = kind === 'basics' ? ['swipe', 'grow', 'fraction', 'done'] : kind === 'chain' ? ['chain', 'done'] : ['ability', 'done'];
+    this.steps = kind === 'basics' ? ['swipe', 'captured', 'grow', 'fraction', 'done'] : kind === 'chain' ? ['second', 'chain', 'done'] : ['ability', 'done'];
     this.i = 0;
     this.t = 0;
     this.stepT = 0;
@@ -33,15 +33,19 @@ export class Tutorial {
     this.show('');
     this.app.progress.tutorialDone[this.kind] = true;
     this.app.saveProgress();
+    if (this.unlockText) this.app.toast(this.unlockText, 4500);
   }
 
   skip() { this.i = this.steps.length; this.finish(); }
 
   // шаги засчитываются по событиям ядра — только то, что действительно произошло
   onSimEvent(e, P) {
-    if (!this.active || e.strain !== P) return;
+    if (!this.active) return;
     const s = this.step;
-    if (s === 'swipe' && e.type === 'send') this.next();
+    // свайп засчитывается по первому захвату, а не по выпуску: игрок видит результат
+    if ((s === 'swipe' || s === 'second') && e.type === 'capture' && e.to === P) { this.next(); return; }
+    if (s === 'swipe' && e.type === 'send' && e.strain === P) { this.sentT = this.t; return; }
+    if (e.strain !== P) return;
     else if (s === 'grow' && e.type === 'upgradeStart') this.next();
     else if (s === 'ability' && e.type === 'ability') this.next();
     else if (s === 'chain' && e.type === 'send') {
@@ -75,10 +79,17 @@ export class Tutorial {
         const qx = Math.max(bx, Math.min(bx + w, cx)), qy = Math.max(by, Math.min(by + h, cy));
         return Math.hypot(cx - qx, cy - qy) < cr;
       };
+      // плашка не накрывает якорь, свои клетки и путь пипетки; из остальных мест — где меньше клеток рядом
+      const P = this.app.player;
       const score = (bx, by) => {
         if (r > 0 && hitsBox(bx, by, x, y, r + 8)) return 1e6;
         let n = 0;
-        for (const c of sim.cells) if (hitsBox(bx, by, v.sx(c.x), v.sy(c.y), scene.bodies[c.id].R * v.scale + 40)) n++;
+        for (const c of sim.cells) {
+          const cr = scene.bodies[c.id].R * v.scale;
+          if (c.owner === P && hitsBox(bx, by, v.sx(c.x), v.sy(c.y), cr + 10)) n += 1e5;
+          else if (hitsBox(bx, by, v.sx(c.x), v.sy(c.y), cr + 40)) n++;
+        }
+        if (this.pip.visible) for (const q of this.pip.path) if (hitsBox(bx, by, q.x, q.y, 34)) n += 1e5;
         return n;
       };
       const clampY = (yy) => Math.max(top, Math.min(bottom, yy));
@@ -95,6 +106,21 @@ export class Tutorial {
     }
   }
 
+  // ближайшая нейтральная клетка, которую реально взять отправкой `send` микробов
+  cheapTarget(from, send) {
+    const sim = this.app.sim;
+    let best = null, bd = Infinity, fall = null, fd = Infinity;
+    for (const c of sim.cells) {
+      if (c.owner !== -1) continue;
+      const d = Math.hypot(c.x - from.x, c.y - from.y);
+      const need = c.garrison * B.types[c.type].def + 2;
+      if (need <= send && d < bd) { bd = d; best = c; }
+      const score = need * 40 + d;
+      if (score < fd) { fd = score; fall = c; }
+    }
+    return best || fall;
+  }
+
   update(dt) {
     if (!this.active) return;
     const app = this.app;
@@ -109,17 +135,36 @@ export class Tutorial {
     switch (this.step) {
       case 'swipe': {
         if (this.stepT < 1.0 || !own.length) return;
-        const a = own[0];
-        let best = null, bd = Infinity;
-        for (const c of sim.cells) { if (c.owner !== -1) continue; const d = Math.hypot(c.x - a.x, c.y - a.y); if (d < bd) { bd = d; best = c; } }
+        // выпустил, но захват не случился за 14 с — не держим игрока
+        if (this.sentT != null && this.t - this.sentT > 14) { this.next(); return; }
+        const a = own.reduce((x, y) => (y.garrison > x.garrison ? y : x));
+        const best = this.cheapTarget(a, Math.floor(a.garrison * app.fraction));
         if (!best) { this.next(); return; }
-        pip.path = [sc(a), sc(best)]; pip.period = 2.8; pip.visible = true;
+        pip.path = [sc(a), sc(best)]; pip.period = 2.8; pip.visible = this.sentT == null;
         const p = anchor(a);
-        this.show('Проведи от своей синей клетки к бесцветной — выпустишь микробов.', p.x, p.y, p.r);
+        this.show(this.sentT == null ? 'Проведи от своей синей клетки к бесцветной — выпустишь туда микробов.' : 'Стайка плывёт. Каждый микроб отнимает 1 от гарнизона цели.', p.x, p.y, p.r);
+        break;
+      }
+      case 'captured': {
+        pip.visible = false;
+        const c = own[own.length - 1];
+        const p = anchor(c);
+        this.show('Захвачено! Цифра — микробы в клетке. Ушла в минус — клетка твоя и сама копит микробов.', p.x, p.y, p.r);
+        if (this.stepT > 4.5) this.next();
+        break;
+      }
+      case 'second': {
+        if (own.length >= 2) { this.next(); return; }
+        const a = own.reduce((x, y) => (y.garrison > x.garrison ? y : x), own[0]);
+        if (!a) return;
+        const best = this.cheapTarget(a, Math.floor(a.garrison * app.fraction));
+        if (best && this.stepT > 1) { pip.path = [sc(a), sc(best)]; pip.period = 2.8; pip.visible = true; }
+        const p = anchor(a);
+        this.show('Сначала захвати вторую клетку — цепь собирают минимум из двух своих.', p.x, p.y, p.r);
         break;
       }
       case 'grow': {
-        const c = own.find((x) => x.level < 3 && !x.upgrading && x.garrison >= B.upgradeCost[x.level]);
+        const c = own.find((x) => x.level < 3 && !x.upgrading && x.garrison >= B.upgradeCost[x.level] + 10);
         if (!c) { pip.visible = false; this.show(''); return; }
         const r = app.overlay.radial;
         if (r && !r.closing) {
@@ -129,23 +174,22 @@ export class Tutorial {
         } else pip.path = [sc(c)];
         pip.period = 1.6; pip.visible = true;
         const p = anchor(c);
-        this.show('Тапни по своей клетке и выбери «Рост» — больше вместимость и прирост.', p.x, p.y, r && !r.closing ? p.r + 80 : p.r);
+        this.show('Тапни по своей клетке и выбери «Рост»: она станет больше, вместит и накопит больше.', p.x, p.y, r && !r.closing ? p.r + 90 : p.r);
         break;
       }
       case 'fraction': {
-        const el = document.querySelector('#fraction button[data-f="1"]');
+        const el = document.querySelector('#fraction button[data-f="0.75"]');
         if (!el) { this.next(); return; }
         const r = el.getBoundingClientRect();
         pip.path = [{ x: r.left + r.width / 2, y: r.top + r.height / 2 }]; pip.period = 1.8; pip.visible = true;
-        this.show('Доля — сколько микробов уйдёт за один свайп. Попробуй 100.', r.left + 60, r.top - 10, 0);
+        this.show('Доля — сколько микробов уйдёт за свайп. Обычно хватает 50–75 %: клетке нужен запас.', r.left + 60, r.top - 10, 0);
         break;
       }
       case 'chain': {
         const ready = own.filter((c) => c.garrison >= 6);
         if (ready.length < 2) { pip.visible = false; this.show(''); return; }
         const [a, b] = ready;
-        let best = null, bd = Infinity;
-        for (const c of sim.cells) { if (c.owner === P) continue; const d = Math.hypot(c.x - b.x, c.y - b.y); if (d < bd) { bd = d; best = c; } }
+        const best = this.cheapTarget(b, Math.floor((a.garrison + b.garrison) * app.fraction)) || this.cheapTarget(b, 999);
         if (!best) return;
         pip.path = [sc(a), sc(b), sc(best)]; pip.period = 3.4; pip.visible = true;
         const p = anchor(b);
@@ -162,12 +206,12 @@ export class Tutorial {
         const r = btn.getBoundingClientRect();
         pip.path = app.abilityMode ? [sc(foe)] : [{ x: r.left + r.width / 2, y: r.top + r.height / 2 }];
         pip.period = 1.8; pip.visible = true;
-        this.show('Токсин: тапни по способности, затем по вражеской клетке — 6 секунд она не растёт.', r.left + r.width / 2 + 40, r.top - 10, 0);
+        this.show('Токсин: тапни по способности, затем по вражеской клетке — 6 секунд она не растёт и не выпускает микробов.', r.left + r.width / 2 + 40, r.top - 10, 0);
         break;
       }
       case 'done': {
         pip.visible = false;
-        const msg = this.kind === 'basics' ? 'Хорошо. Теперь окрась всю чашку.' : this.kind === 'chain' ? 'Цепи экономят время — всё прибывает разом.' : 'Способности открываются дальше по кампании.';
+        const msg = this.kind === 'basics' ? 'Хорошо. Захвати все розовые клетки — тогда препарат твой.' : this.kind === 'chain' ? 'Цепи экономят время — всё прибывает разом.' : 'Способности открываются дальше по кампании.';
         this.show(msg, v.cssW / 2, v.oy + 20);
         if (this.stepT > 3.2) this.next();
         break;

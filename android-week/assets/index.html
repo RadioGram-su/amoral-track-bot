@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Перезагрузка</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="aurora"><i></i><i></i><i></i></div>
+
+<main id="view"></main>
+
+<nav class="tabs">
+  <button data-tab="today" class="on"><span>☀️</span>Сегодня</button>
+  <button data-tab="week"><span>🗓</span>Неделя</button>
+  <button data-tab="sos" class="sos-tab"><b>SOS</b></button>
+  <button data-tab="zeland"><span>🧬</span>Практики</button>
+  <button data-tab="more"><span>⚙️</span>Ещё</button>
+</nav>
+
+<div id="modal" class="modal hidden"></div>
+<div id="toast" class="toast"></div>
+
+<script src="plan.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
